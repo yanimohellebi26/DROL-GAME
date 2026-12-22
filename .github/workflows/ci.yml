@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, portfolio-upgrade]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        java: ["17", "21"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Installer Ant et l'écran virtuel
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ant xvfb xauth
+      - name: Compiler, tester (partie complète comprise) et créer le JAR
+        run: xvfb-run -a ant -Dtests.headless=false clean test jar
+      - name: Vérifier que le JAR démarre
+        run: |
+          code=0
+          timeout 8 xvfb-run -a java -jar dist/drol-game.jar 2>&1 | tee jeu.log || code=$?
+          ! grep -q "Exception" jeu.log
+          test "$code" -eq 124
+      - uses: actions/upload-artifact@v7
+        with:
+          name: drol-game-java${{ matrix.java }}
+          path: dist/drol-game.jar
+          if-no-files-found: error
