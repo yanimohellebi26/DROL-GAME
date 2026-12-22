@@ -1,10 +1,10 @@
 # DROL — Multiplayer Platform Game
 
 ## Tagline
-Java reimplementation of the 1980s DROL game with real-time physics engine and TCP multiplayer.
+Java reimplementation of the 1980s DROL game with a real-time game loop and UDP multiplayer (in progress).
 
 ## Description
-A from-scratch Java reimplementation of the classic 1983 DROL platform game, featuring a custom game engine running at 120 FPS with physics, collision detection, and sprite animation. Includes 3 enemy types with distinct AI behaviors, audio management, and a client/server multiplayer architecture using TCP sockets.
+A from-scratch Java reimplementation of the classic 1983 DROL platform game, featuring a custom game engine targeting 120 FPS with physics, collision detection, and sprite animation. Includes patrolling enemies, crew members to rescue, music, and an unfinished client/server multiplayer mode over UDP.
 
 ## Motivation
 Deep dive into real-time game engine development — building physics, animation, enemy AI, and networked state synchronization from scratch in pure Java without a game framework.
@@ -12,21 +12,21 @@ Deep dive into real-time game engine development — building physics, animation
 ## Tech Stack
 - **Language**: Java
 - **UI**: Swing
-- **Networking**: TCP Sockets (Client/Server)
+- **Networking**: UDP datagrams (Client/Server)
 - **Build**: Ant (NetBeans)
 - **Architecture**: Custom game loop, sprite system, audio manager
 
 ## Key Features
 - 120 FPS / 200 UPS game loop with physics and collision detection
-- 3 enemy types (Crabby, Frog, King) with distinct AI behaviors
-- Client/Server TCP multiplayer architecture
-- Audio manager with positional sound effects and level music
+- Crab enemies that patrol, detect the player and attack; crew members (Frog, King) to rescue
+- Client/Server UDP multiplayer architecture (in progress)
+- Audio manager with menu and level music
 - Full menu system: options, pause, and game over screens
 
 ## Skills Demonstrated
 - Game engine architecture from scratch
 - Real-time physics and collision detection
-- Network programming (TCP socket-based multiplayer)
+- Network programming (UDP-based multiplayer)
 - AI behavior design (state machines for enemies)
 - Audio system integration
 
@@ -34,7 +34,7 @@ Deep dive into real-time game engine development — building physics, animation
 `Game` · `Networking` · `Systems Programming` · `Java`
 
 ## Status
-In Progress (Solo complete, multiplayer WIP)
+In Progress (2 solo levels playable, multiplayer WIP)
 
 ## Complexity
 ⭐⭐⭐⭐⭐ Advanced

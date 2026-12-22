@@ -1,0 +1,26 @@
+# Sorties de compilation (Ant / NetBeans)
+build/
+dist/
+out/
+bin/
+lib/
+*.class
+
+# Réglages locaux de l'IDE
+nbproject/private/
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Secrets et journaux
+.env
+.env.*
+*.log
+hs_err_pid*

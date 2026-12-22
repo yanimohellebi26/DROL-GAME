@@ -21,6 +21,7 @@ public class EnemyManager {
 	private ArrayList<Crabby> crabbies;
 	private int nbCrabbies;
 	private static final  int SPAWN_INTERVAL = 10000;
+	private Timer timer;
 	
 
 	
@@ -32,28 +33,34 @@ public class EnemyManager {
 		loadEnemyImgs();
 	}
 	
-	public void loadEnemies(Level lvl) {
+	public synchronized void loadEnemies(Level lvl) {
+		//Sans cette annulation, les portes du niveau précédent continuent de générer des ennemis
+		if(timer != null)
+			timer.cancel();
 		crabbies.clear();
 		ArrayList<Porte> portes = lvl.getPortes();
 		//nbCrabbies = lvl.getMaxEnnemies();
-		Timer timer = new Timer();
-		timer.scheduleAtFixedRate(new TimerTask() {
-			//int n = 0;
+		Timer nouveauTimer = new Timer(true);
+		timer = nouveauTimer;
+		nouveauTimer.scheduleAtFixedRate(new TimerTask() {
 			@Override
-			public void run() {	
-				for(Porte p: portes) {
-					/*if(n >= nbCrabbies) {
-						timer.cancel();
-						return;
-					}*/
-					float spawnX = p.getHitbox().x;
-					float spawnY = p.getHitbox().y + (int)(p.getyDrawOffset()*1.6);
-					crabbies.add(new Crabby(spawnX, spawnY));
-					//n++;
-				}	
+			public void run() {
+				ajouteEnnemis(nouveauTimer, portes);
 			}
 		}, 2000, SPAWN_INTERVAL);
-		
+
+	}
+
+	//Appelée par le thread du Timer : même verrou que update() et drawCrabs(),
+	//sinon la liste peut être modifiée pendant son parcours
+	private synchronized void ajouteEnnemis(Timer source, ArrayList<Porte> portes) {
+		if(source != timer)
+			return;
+		for(Porte p: portes) {
+			float spawnX = p.getHitbox().x;
+			float spawnY = p.getHitbox().y + (int)(p.getyDrawOffset()*1.6);
+			crabbies.add(new Crabby(spawnX, spawnY));
+		}
 	}
 
 	public synchronized void update(int[][] lvlData, Joueur joueur) {
@@ -66,7 +73,7 @@ public class EnemyManager {
 		drawCrabs(g, xLvlOffset);
 	}
 	
-	private void drawCrabs(Graphics g, int xLvlOffset) {
+	private synchronized void drawCrabs(Graphics g, int xLvlOffset) {
 		for(Crabby c : crabbies) 
 			if(c.isActive()){
 				g.drawImage(crabbyArr[c.getEtat()][c.getAniIndex()], (int)c.getHitbox().x - xLvlOffset- CRABBY_DRAWOFFSET_X + c.flipX(), (int)c.getHitbox().y - CRABBY_DRAWOFFSET_Y, CRABBY_WIDTH * c.flipW(),CRABBY_HEIGHT, null);
@@ -74,7 +81,7 @@ public class EnemyManager {
 			}
 	}
 	
-	public boolean enemyHit(Rectangle2D.Float attackBox) {
+	public synchronized boolean enemyHit(Rectangle2D.Float attackBox) {
 		for(Crabby c : crabbies)
 			if(c.isActive())
 			 if(attackBox.intersects(c.getHitbox())) { //Made a change here
@@ -84,7 +91,7 @@ public class EnemyManager {
 		return false;
 	}
 	
-	public void enemyOut(Rectangle2D.Float hitBox) {
+	public synchronized void enemyOut(Rectangle2D.Float hitBox) {
 		for(Crabby c: crabbies) {
 			if(c.isActive()) 
 				if(hitBox.intersects(c.getHitbox()))
@@ -104,7 +111,7 @@ public class EnemyManager {
 		
 	}
 
-	public void resetAllEnemies() {
+	public synchronized void resetAllEnemies() {
 		for(Crabby c: crabbies)
 			c.resetEnemy();
 	}

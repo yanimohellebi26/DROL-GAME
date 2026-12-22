@@ -38,7 +38,7 @@ public class Packet00Login extends Packet {
 
 	@Override
 	public byte[] getData() {
-		return ("02"+ this.username+","+this.x+","+this.y).getBytes();
+		return ("00"+ this.username+","+this.x+","+this.y).getBytes();
 	}
 
 	public String getUserName() {

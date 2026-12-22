@@ -10,12 +10,12 @@ An ambitious dive into real-time game development: handling frame-by-frame physi
 
 ## How it works
 
-The game engine runs in a dedicated loop managing input, physics updates, collision detection, and rendering at a consistent frame rate. Three enemy types (Crabby, Frog, King) each have distinct movement and attack patterns. Network multiplayer uses TCP sockets managed by a central server, with custom packet types for login, movement, attacks, and scoring. Audio is handled by a dedicated AudioManager that plays positional effects and level music.
+The game engine runs in a dedicated loop managing input, physics updates, collision detection, and rendering at a consistent frame rate. Crabs (Crabby) spawn from doors, patrol and attack the player on sight; the crew members to rescue (Frog, King) walk along the platforms. Network multiplayer uses UDP datagrams managed by a central server, with custom packet types for login, movement, attacks, and scoring. Audio is handled by a dedicated AudioManager that plays the menu and level music.
 
 ## Status
 
-🔄 Solo mode complete (3 levels) — cooperative and multiplayer modes in development.
+🔄 Solo mode playable (2 levels) — cooperative and multiplayer modes in development.
 
 ## Tech Stack
 
-`Java` · `Swing` · `TCP Sockets` · `Sprite Animation` · `Ant Build`
+`Java` · `Swing` · `UDP Sockets` · `Sprite Animation` · `Ant Build`

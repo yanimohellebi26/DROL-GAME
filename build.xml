@@ -7,8 +7,8 @@
 <!-- the Compile on Save feature is turned off for the project. -->
 <!-- You can turn off the Compile on Save (or Deploy on Save) setting -->
 <!-- in the project's Project Properties dialog box.-->
-<project name="Tuto" default="default" basedir=".">
-    <description>Builds, tests, and runs the project Tuto.</description>
+<project name="DROL-GAME" default="default" basedir=".">
+    <description>Builds, tests, and runs the project DROL-GAME.</description>
     <import file="nbproject/build-impl.xml"/>
     <!--
 
@@ -70,4 +70,43 @@
     nbproject/build-impl.xml file. 
 
     -->
+
+    <!-- JUnit 4, téléchargé dans lib/ (non versionné) et vérifié par empreinte -->
+    <target name="get-junit">
+        <mkdir dir="lib"/>
+        <get dest="lib" skipexisting="true">
+            <url url="https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar"/>
+            <url url="https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar"/>
+        </get>
+        <checksum file="lib/junit-4.13.2.jar" algorithm="SHA-256" verifyproperty="junit.ok"
+                  property="8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3"/>
+        <checksum file="lib/hamcrest-core-1.3.jar" algorithm="SHA-256" verifyproperty="hamcrest.ok"
+                  property="66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9"/>
+        <condition property="junit.verifie">
+            <and><istrue value="${junit.ok}"/><istrue value="${hamcrest.ok}"/></and>
+        </condition>
+        <fail unless="junit.verifie" message="Empreinte de JUnit inattendue : supprimer lib/ et relancer."/>
+    </target>
+
+    <!-- Remplace la cible NetBeans : même commande dans l'IDE, en console et en CI -->
+    <!-- Avec un écran (ou xvfb-run) : ant -Dtests.headless=false test ajoute la partie complète -->
+    <property name="tests.headless" value="true"/>
+    <target name="test" depends="init,compile,get-junit" description="Compile et lance les tests JUnit.">
+        <mkdir dir="${build.test.classes.dir}"/>
+        <path id="tests.classpath">
+            <pathelement location="${build.classes.dir}"/>
+            <pathelement location="${build.test.classes.dir}"/>
+            <fileset dir="lib" includes="*.jar"/>
+        </path>
+        <javac srcdir="${test.src.dir}" destdir="${build.test.classes.dir}" encoding="${source.encoding}"
+               release="${javac.target}" includeantruntime="false" classpathref="tests.classpath"/>
+        <java classname="org.junit.runner.JUnitCore" fork="true" failonerror="true" classpathref="tests.classpath">
+            <sysproperty key="java.awt.headless" value="${tests.headless}"/>
+            <arg value="Network.packets.PacketTest"/>
+            <arg value="utils.HelpMethodsTest"/>
+            <arg value="utils.LoadSaveTest"/>
+            <arg value="entities.EnemyManagerTest"/>
+            <arg value="modesjeu.PartieSoloTest"/>
+        </java>
+    </target>
 </project>
