@@ -30,9 +30,10 @@ jobs:
       - name: Vérifier que le JAR démarre
         run: |
           code=0
-          timeout 8 xvfb-run -a java -jar dist/drol-game.jar 2>&1 | tee jeu.log || code=$?
-          ! grep -q "Exception" jeu.log
-          test "$code" -eq 124
+          timeout 8 xvfb-run -a java -jar dist/drol-game.jar >jeu.log 2>&1 || code=$?
+          cat jeu.log
+          test "$code" -eq 124   # le jeu tournait encore quand timeout l'a arrêté
+          if grep -q "Exception" jeu.log; then exit 1; fi
       - uses: actions/upload-artifact@v7
         with:
           name: drol-game-java${{ matrix.java }}
