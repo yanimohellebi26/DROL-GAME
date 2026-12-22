@@ -1,50 +1,91 @@
-# DROL-GAME — Jeu de Plateforme Java
+# DROL-GAME
 
-Réinterprétation moderne du jeu **Droll** des années 90, développée en Java avec mode solo, mode coopératif et multijoueur réseau.
+[![CI](https://github.com/yanimohellebi26/DROL-GAME/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/DROL-GAME/actions/workflows/ci.yml)
 
-> ⚠️ Le mode réseau est en cours de développement — ne pas utiliser en production.
+Jeu de plateforme en Java, inspiré de *Drol* (Brøderbund, 1983) et transposé chez les pirates : traversez les étages, évitez ou frappez les crabes, et sauvez tout l'équipage pour passer au niveau suivant. Le jeu est écrit en Java pur (Swing et Java 2D), sans moteur ni bibliothèque externe.
 
-## Modes de jeu
+![Partie solo : le joueur traverse le niveau, tombe d'un étage et sauve le roi](docs/captures/partie.gif)
 
-| Mode | État |
-|------|------|
-| Solo | ✅ Fonctionnel (3 niveaux) |
-| Coopératif local | 🔄 En développement |
-| Multijoueur réseau | 🔄 En développement |
+## Jouer
 
-## Fonctionnalités
+Il faut Java 17 ou plus récent et un écran d'au moins 1740 × 986 pixels.
 
-- 3 niveaux jouables en solo
-- Gestion des ennemis (Crabby, Frog, Roi)
-- Système de combat, sauts et pièges
-- Gestion audio (musiques et effets sonores)
-- Menu, options audio, pause et Game Over
-- Architecture client/serveur pour le multijoueur (en cours)
-
-## Structure
-
-```
-├── MainClass.java          # Point d'entrée
-├── Game.java               # Boucle principale
-├── GamePanel.java          # Panel principal
-├── Playing.java            # État de jeu
-├── Joueur.java             # Joueur principal
-├── Enemy.java / EnemyManager.java
-├── LevelManager.java       # Gestion des niveaux
-├── AudioManager.java       # Sons et musiques
-├── ServeurCentral.java     # Serveur multijoueur
-└── assets/                 # Sprites, sons, images
-```
-
-## Compilation & Lancement
-
-Ouvrir dans **NetBeans** (projet Ant) :
+1. Téléchargez [`drol-game.jar`](https://github.com/yanimohellebi26/DROL-GAME/releases/latest/download/drol-game.jar).
+2. Lancez-le :
 
 ```bash
-ant build
-ant run
+java -jar drol-game.jar
 ```
 
-## Technologies
+| Commande | Action |
+|---|---|
+| `←` `→` | Se déplacer |
+| `Espace` | Sauter |
+| Clic gauche | Attaquer |
+| `Échap` | Mettre en pause |
 
-`Java` · `Swing` · Sockets TCP · Sprites 2D · Audio Java
+Un crabe touché rapporte 10 points, un membre d'équipage sauvé 15. Chaque attaque de crabe coûte 15 points de vie sur 100, et de nouveaux crabes sortent des portes toutes les 10 secondes.
+
+| Menu | Pause |
+|---|---|
+| ![Menu principal](docs/captures/menu.png) | ![Écran de pause avec réglages audio](docs/captures/pause.png) |
+
+## État du projet
+
+| Mode | État |
+|---|---|
+| Solo | Jouable, 2 niveaux |
+| Coopératif en réseau | En cours, non jouable de bout en bout |
+| Combat | Bouton présent dans les options, mode non implémenté |
+
+Limites connues :
+
+- Le client réseau se connecte à `localhost` : le serveur doit tourner sur la même machine.
+- En coopératif, le passage au niveau suivant n'est pas géré.
+- Les effets sonores sont chargés mais pas encore déclenchés pendant la partie ; seule la musique est jouée.
+- Un troisième niveau existe à l'état de brouillon ([`docs/niveau3-brouillon.png`](docs/niveau3-brouillon.png)), sans porte ni équipage.
+
+## Compiler
+
+Avec un JDK 17 ou plus récent et [Ant](https://ant.apache.org/) :
+
+```bash
+ant jar     # crée dist/drol-game.jar
+ant run     # compile et lance le jeu
+ant test    # télécharge JUnit dans lib/, puis lance les tests
+```
+
+Le dossier s'ouvre aussi comme projet NetBeans. Sans JDK, Docker suffit :
+
+```bash
+docker build --target jar --output dist .
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Entrees[inputs<br/>clavier, souris] --> Game
+    Game[main.Game<br/>boucle 200 mises à jour/s, 120 images/s visées] --> Etats[gamestates<br/>Menu, Options, Playing]
+    Etats --> Modes[modesjeu<br/>Solo, Cooperatif, Combat]
+    Modes --> Niveaux[Niveaux<br/>cartes lues dans des PNG]
+    Modes --> Entites[entities<br/>joueur, crabes, équipage]
+    Modes --> Objets[objets<br/>portes]
+    Entites --> Collisions[utils.HelpMethods<br/>collisions, ligne de vue]
+    Modes <--> Reseau[Network<br/>client et serveur UDP]
+```
+
+- **Boucle de jeu** : un thread sépare la logique (200 mises à jour par seconde visées) de l'affichage (120 images par seconde visées).
+- **Niveaux** : chaque pixel d'un PNG décrit une tuile. Le rouge donne le décor, le vert les portes, le bleu les personnages à sauver. Ajouter `res/images/nivs/3.png` suffit à ajouter un niveau (17 tuiles de haut, 30 de large au minimum).
+- **Crabes** : ils patrouillent, repèrent le joueur au même étage si aucun mur ni trou ne les sépare, puis attaquent à portée.
+- **Réseau** : des paquets texte courts (connexion, déplacement, attaque, direction, score) passent par un serveur central sur le port UDP 1331.
+
+## Tests
+
+15 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, et l'apparition des ennemis. L'un d'eux lance le vrai jeu et enchaîne tous les niveaux ; il a besoin d'un écran, réel ou virtuel :
+
+```bash
+xvfb-run ant -Dtests.headless=false test
+```
+
+La CI les exécute tous à chaque push. Les captures de cette page viennent d'une partie jouée automatiquement par [`tools/captures.sh`](tools/captures.sh).
