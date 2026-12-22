@@ -57,17 +57,17 @@ public class AudioManager {
 	}
 	
 	private Clip getClip(String nom) {
-		URL url = getClass().getResource("../audioRes/"+nom+".wav");
+		URL url = getClass().getResource("/audioRes/"+nom+".wav");
 		AudioInputStream audio;
 		try {
 			audio = AudioSystem.getAudioInputStream(url);
 			Clip c = AudioSystem.getClip();
 			c.open(audio);
 			return c;
-		} catch (UnsupportedAudioFileException | IOException | LineUnavailableException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}	
+		} catch (UnsupportedAudioFileException | IOException | LineUnavailableException | IllegalArgumentException e) {
+			//IllegalArgumentException : aucune sortie audio sur la machine. Le jeu continue sans son.
+			System.err.println("Son indisponible (" + nom + ") : " + e.getMessage());
+		}
 		return null;
 	}
 	
@@ -78,7 +78,7 @@ public class AudioManager {
 	}
 	
 	public void stopSon() {
-		if(sons[sonCourrant].isActive()) 
+		if(sons[sonCourrant] != null && sons[sonCourrant].isActive())
 			sons[sonCourrant].stop();
 	}
 	
@@ -101,6 +101,8 @@ public class AudioManager {
 	}
 	
 	public void playEffet(int effet) {
+		if(effets[effet] == null)
+			return;
 		effets[effet].setMicrosecondPosition(0);
 		effets[effet].start();
 	}
@@ -109,6 +111,8 @@ public class AudioManager {
 		stopSon();
 		
 		sonCourrant = son;
+		if(sons[sonCourrant] == null)
+			return;
 		updateVolumeSons();
 		
 		sons[sonCourrant].setMicrosecondPosition(0);
@@ -118,6 +122,8 @@ public class AudioManager {
 	public void sonsMute() {
 		this.sonMute = !sonMute;
 		for(Clip c :sons) {
+			if(c == null)
+				continue;
 			BooleanControl booleanCtrl = (BooleanControl)c.getControl(BooleanControl.Type.MUTE);
 			booleanCtrl.setValue(sonMute);
 		}
@@ -126,6 +132,8 @@ public class AudioManager {
 	public void effetsMute() {
 		this.effetMute = !effetMute;
 		for(Clip c :effets) {
+			if(c == null)
+				continue;
 			BooleanControl booleanCtrl = (BooleanControl)c.getControl(BooleanControl.Type.MUTE);
 			booleanCtrl.setValue(effetMute);
 		}
@@ -134,6 +142,8 @@ public class AudioManager {
 	}
 	
 	private void updateVolumeSons() {
+		if(sons[sonCourrant] == null)
+			return;
 		FloatControl gainCtrl = (FloatControl)sons[sonCourrant].getControl(FloatControl.Type.MASTER_GAIN);
 		float range = gainCtrl.getMaximum() - gainCtrl.getMinimum();
 		float gain = (range * volume) + gainCtrl.getMinimum();
@@ -142,6 +152,8 @@ public class AudioManager {
 	
 	private void updateVolumeEffets() {
 		for(Clip c : effets) {
+			if(c == null)
+				continue;
 			FloatControl gainCtrl = (FloatControl)c.getControl(FloatControl.Type.MASTER_GAIN);
 			float range = gainCtrl.getMaximum() - gainCtrl.getMinimum();
 			float gain = (range * volume) + gainCtrl.getMinimum();

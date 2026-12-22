@@ -185,16 +185,16 @@ public class Joueur extends Entity{
         		height,
         		null);
         //Add username above the player.
-        drawUI(g);
+        drawUI(g, lvlOffset);
     }
     
-	private void drawUI(Graphics g) {
+	private void drawUI(Graphics g, int lvlOffset) {
 		g.drawImage(statusBarImg, statusBarX, statusBarY, statusBarWidth, statusBarHeight, null);
 		g.setColor(Color.red);
 		g.fillRect(healthBarXStart + statusBarX, healthBarYStart + statusBarY, healthWidth, healthBarHeight);
 		
 		if(username != null) {
-			int nameX = (int)(this.getHitbox().x - xDrawOffset - (username.length()*3.5) + width /2);
+			int nameX = (int)(this.getHitbox().x - xDrawOffset - (username.length()*3.5) + width /2) - lvlOffset;
 			int nameY = (int)(this.getHitbox().y - yDrawOffset - 20);
 			g.setColor(Color.WHITE);
 			g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 14));

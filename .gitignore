@@ -3,6 +3,7 @@ build/
 dist/
 out/
 bin/
+lib/
 *.class
 
 # Réglages locaux de l'IDE

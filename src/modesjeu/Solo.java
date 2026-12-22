@@ -30,6 +30,8 @@ public class Solo extends Mode implements Modemethods{
 	public Solo(Game game, Playing playing) {
 		super(game, playing);
 		 this.joueur = new Joueur(200, 175, (int)(64 * Game.SCALE), (int)(40* Game.SCALE),"player", playing);
+		 //Entrée dans le menu lance la partie avec ce joueur par défaut
+		 this.joueur.loadLvlData(levelManager.getCurrentLevel().getLevelData());
 	}
 	
 	public void setJoueur(Joueur joueur) {
