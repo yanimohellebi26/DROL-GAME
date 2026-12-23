@@ -4,27 +4,35 @@
 
 **[Jouer dans le navigateur : drol-game.vercel.app](https://drol-game.vercel.app/)**
 
-Jeu de plateforme inspiré de *Drol* (Brøderbund, 1983) et transposé chez les pirates : descendez les ponts d'un galion, évitez ou frappez les crabes, et ramenez tout l'équipage au canot pour passer au niveau suivant.
+Jeu de plateforme inspiré de *Drol* (Brøderbund, 1983) et transposé chez les pirates : descendez les ponts d'un galion, évitez ou frappez les crabes, et ramenez tout l'équipage au canot pour passer au niveau suivant. La version web compte six galions et se termine par un duel contre le chef des pirates.
 
-![Version web : le capitaine tombe d'un pont, repousse des crabes et sauve deux membres d'équipage](docs/captures/web-partie.gif)
+![Version web : le capitaine renvoie un baril explosif sur deux ennemis, puis affronte le chef des pirates](docs/captures/web-partie.gif)
 
 Le dépôt contient deux versions :
 
 - le jeu d'origine, écrit en équipe en Java pur (Swing et Java 2D), sans moteur ni bibliothèque externe ;
-- [`web/`](web/), un portage de son mode solo en TypeScript et canvas : mêmes niveaux, mêmes collisions, mêmes crabes, avec un nouvel habillage, des commandes tactiles et une interface en français et en anglais.
+- [`web/`](web/), une version de son mode solo en TypeScript et canvas. Elle reprend les deux niveaux, les collisions et les crabes du jeu Java, puis ajoute du contenu absent de l'original : quatre galions, six autres adversaires dont un chef, des pièges, des gestes de combat, du butin et une progression sauvegardée. L'interface est en français et en anglais, avec des commandes tactiles.
 
-| Titre | Niveau 1 | Niveau 2 |
+| Titre | Les cuisines de *La Marmite* | Le duel final |
 |---|---|---|
-| ![Écran titre : le galion entier de profil](docs/captures/web-titre.png) | ![Combat dans la batterie du premier galion](docs/captures/web-niveau1.png) | ![La cale inondée du second galion, de nuit](docs/captures/web-niveau2.png) |
+| ![Écran titre : le galion entier de profil](docs/captures/web-titre.png) | ![Un baril à la mèche allumée roule entre le capitaine et un totem](docs/captures/web-cuisine.png) | ![Le chef lance deux bombes sur le capitaine, de nuit](docs/captures/web-chef.png) |
 
 ## Version web
 
 | Clavier | Écran tactile | Action |
 |---|---|---|
 | `←` `→` | Flèches | Se déplacer |
-| `Espace` ou `↑` | Flèche vers le haut | Sauter |
-| `X` ou `Entrée` | Sabre | Attaquer |
+| `Espace` ou `↑` | Flèche vers le haut | Sauter, ou monter à une échelle |
+| `↓` | Flèche vers le bas | Descendre à une échelle |
+| `X` | Sabre | Frapper, jusqu'à trois coups de suite |
+| `X` maintenu | Sabre maintenu | Coup chargé |
+| `↓` + `X` en l'air | Bas + sabre en l'air | Attaque plongeante |
+| `C` ou `Maj` | Esquive | Rouler à travers une attaque |
 | `Échap` | Bouton pause | Mettre en pause |
+
+Le jeu lit aussi une manette, mais ce réglage n'a pas été essayé sur du matériel réel.
+
+Chaque galion a son danger : canons de la batterie, barils explosifs des cuisines, eau qui monte dans la cale, pont qui penche dans la tempête. À la fin, un bilan donne le temps, le butin et le meilleur score, gardés dans le navigateur.
 
 La simulation avance par pas fixes de 5 ms, séparés de l'affichage. Elle reprend les règles du jeu Java et note ses écarts en tête de [`web/src/sim/monde.ts`](web/src/sim/monde.ts) ; par exemple, un crabe déjà vaincu ne rapporte plus de points.
 
@@ -32,12 +40,12 @@ La simulation avance par pas fixes de 5 ms, séparés de l'affichage. Elle repre
 cd web
 npm ci
 npm run dev     # jeu en local
-npm test        # collisions, lecture des niveaux et règles
+npm test        # règles, adversaires, pièges et six parties simulées
 npm run build
-npm run e2e     # finit les deux niveaux au clavier dans un vrai navigateur
+npm run e2e     # finit les six galions au clavier dans un vrai navigateur
 ```
 
-Le test `e2e` télécharge le jeu, joue du titre à l'écran de victoire et vérifie que la page charge moins de 5 Mo (0,95 Mo mesurés le 23 décembre 2026).
+Le test `e2e` ouvre le jeu, finit chaque galion avec de vraies touches, contrôle la pause, le bilan et la sauvegarde, et vérifie que la page charge moins de 5 Mo (1,02 Mo mesuré le 23 décembre 2026). `npm run e2e -- --galions 1,2` limite le test à certains galions.
 
 ## Version Java
 
@@ -69,7 +77,7 @@ Un crabe touché rapporte 10 points, un membre d'équipage sauvé 15. Chaque att
 
 | Mode | État |
 |---|---|
-| Solo | Jouable, 2 niveaux, en Java et dans le navigateur |
+| Solo | Jouable : 2 niveaux en Java, 6 dans le navigateur |
 | Coopératif en réseau | En cours, non jouable de bout en bout |
 | Combat | Bouton présent dans les options, mode non implémenté |
 
@@ -116,7 +124,7 @@ flowchart LR
 
 ## Tests
 
-La version web a 19 tests unitaires et le test `e2e` décrit plus haut. Côté Java, 17 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, l'apparition des ennemis et les effets sonores. Deux d'entre eux lancent le vrai jeu : l'un enchaîne tous les niveaux, l'autre vérifie que chaque événement déclenche son effet, même sans carte son. Ils ont besoin d'un écran, réel ou virtuel :
+La version web a 70 tests unitaires et le test `e2e` décrit plus haut. Côté Java, 17 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, l'apparition des ennemis et les effets sonores. Deux d'entre eux lancent le vrai jeu : l'un enchaîne tous les niveaux, l'autre vérifie que chaque événement déclenche son effet, même sans carte son. Ils ont besoin d'un écran, réel ou virtuel :
 
 ```bash
 xvfb-run ant -Dtests.headless=false test
@@ -126,7 +134,7 @@ La CI les exécute tous à chaque push. Les captures de la version Java viennent
 
 ## Crédits et licence
 
-- Personnages, tuiles et décors : [Pixel Frog](https://pixelfrog-assets.itch.io/), packs Treasure Hunters, Kings and Pigs et Pixel Adventure 1, sous CC0. La coque, les voiles, le ciel et la mer de la version web sont dessinés par son code.
+- Personnages, tuiles et décors : [Pixel Frog](https://pixelfrog-assets.itch.io/), packs Treasure Hunters, Pirate Bomb, Kings and Pigs et Pixel Adventure 1, sous CC0. La coque, les voiles, le ciel et la mer de la version web sont dessinés par son code.
 - Police de la version web : Pixelify Sans, sous OFL.
 - Musiques : synthétisées par [`tools/sons.py`](tools/sons.py), avec deux effets (coup reçu et sauvetage). Fond du menu : composé par [`tools/fond_menu.py`](tools/fond_menu.py) avec des éléments de Treasure Hunters.
 - Autres effets sonores et panneaux d'interface : dépôt du [tutoriel de jeu de plateforme de Kaarin Gaming](https://github.com/KaarinGaming/PlatformerTutorial), sous Unlicense.

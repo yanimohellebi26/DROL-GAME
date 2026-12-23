@@ -1,12 +1,20 @@
 // Le galion en coupe, peint une seule fois par niveau dans une grande toile.
 // Chaque étage de la carte est un pont : dunette, batterie, cabines, cale.
-import { caseSolide, VIDE, type Niveau } from '../sim/collisions'
+import { caseSolide, VIDE } from '../sim/collisions'
+import { CAISSE, ECHELLE, type Ambiance, type Decor, type Niveau } from '../sim/niveaux'
 import { ecrire, morceau, poser, T, taille, toile, type Ctx, type Nom } from './atlas'
 
 export const MARGE = { gauche: 200, droite: 260, haut: 340, bas: 130 }
 export const COULEUR = {
   goudron: '#3a2a2e', goudronClair: '#4c383a', goudronSombre: '#281d24', planche: '#b0735a', trait: '#33323d',
   lanterne: '#f2b45a', flamme: '#fff0c4', mer: '#2f6f7e', ecume: '#eaf2e3', voile: '#e9dcc0', voileOmbre: '#c7b394', voilePli: '#a48f78', or: '#e3b562',
+}
+export const NOMS = ['GOELAND', 'TONNERRE', 'MARMITE', 'BALEINE', 'SORCIERE', 'CORBEAU']
+/** De nuit, le gréement et la lisse passent au bleu sombre. */
+export const deNuit = (a: Ambiance): boolean => a >= 5
+/** Teinte vers laquelle le ciel tire tout ce qui est en plein air. */
+const PLEIN_AIR: Record<Ambiance, [number, number, number]> = {
+  1: [132, 140, 138], 2: [128, 142, 146], 3: [126, 112, 110], 4: [108, 122, 122], 5: [40, 52, 66], 6: [44, 58, 82],
 }
 /** Ligne de flottaison : juste au-dessus du plafond de la cale. */
 export const FLOTTAISON = 11 * T + 12
@@ -18,6 +26,7 @@ export interface Navire {
   hauteur: number
   bougies: { x: number; y: number }[]
   hublots: { x: number; y: number }[]
+  feux: { x: number; y: number }[]
   drapeaux: number[]
   /** Silhouettes d'avant-plan, pendues sous les ponts : toujours au-dessus des têtes. */
   pendus: { x: number; y: number; img: HTMLCanvasElement }[]
@@ -170,12 +179,19 @@ function vergue(g: Ctx, x: number, y: number, l: number): void {
   g.fillRect(x + 2, y + 2, l - 4, 3)
 }
 
-function greement(g: Ctx, L: number, niveau: number): void {
-  const sombre = niveau === 2 ? 1 : 0
-  const mats = [0.17, 0.5, 0.82].map((f) => Math.round(L * f))
+/** Un mât tous les dix-sept pas de pont. */
+function matures(L: number): number[] {
+  const n = Math.max(3, Math.round(L / T / 17))
+  return Array.from({ length: n }, (_, i) => Math.round(L * (0.17 + (0.65 * i) / (n - 1))))
+}
+
+function greement(g: Ctx, L: number, nuit: boolean): void {
+  const sombre = nuit ? 1 : 0
+  const mats = matures(L)
+  const grand = Math.floor(mats.length / 2)
   g.strokeStyle = COULEUR.trait
   for (const [i, x] of mats.entries()) {
-    const haut = i === 1 ? -330 : -270
+    const haut = i === grand ? -330 : -270
     // Haubans : échelles de corde de part et d'autre
     for (const s of [-1, 1]) {
       for (let k = 0; k < 3; k++) {
@@ -194,7 +210,7 @@ function greement(g: Ctx, L: number, niveau: number): void {
     vergue(g, x - 92, haut + 34, 190)
     voile(g, x - 74, haut + 42, 150, 74, sombre as 0 | 1)
     vergue(g, x - 126, haut + 134, 258)
-    voile(g, x - 104, haut + 142, 212, i === 1 ? 126 : 92, sombre as 0 | 1, i === 1)
+    voile(g, x - 104, haut + 142, 212, i === grand ? 126 : 92, sombre as 0 | 1, i === grand)
   }
 }
 
@@ -231,6 +247,123 @@ function pont(g: Ctx, carte: number[][], ligne: number, r: () => number): void {
     const x1 = x * T - (x < large ? 12 : 0)
     bordages(g, x0, ligne * T + 6, x1 - x0, 20, COULEUR.planche, '#cd9170', '#6b3f3f', r, 110)
     debut = -1
+  }
+}
+
+/** Une cloison ou une caisse occupe-t-elle la travée de l'abscisse x ? */
+function barre(niveau: Niveau, e: number, x: number): boolean {
+  const c = Math.floor(x / T)
+  return [c - 1, c, c + 1].some((k) => niveau.carte[e * 4 + 3]![k] !== VIDE)
+}
+
+/** Caisse sur laquelle on monte : pleine case, dessus clair comme le bord des ponts. */
+function caisse(g: Ctx, x: number, y: number): void {
+  g.fillStyle = COULEUR.trait
+  g.fillRect(x, y, T, T)
+  for (let j = 0; j < 4; j++) {
+    g.fillStyle = '#8f5c4c'
+    g.fillRect(x + 2, y + 3 + j * 7, T - 4, 6)
+    g.fillStyle = '#a56e59'
+    g.fillRect(x + 2, y + 3 + j * 7, T - 4, 1)
+  }
+  g.fillStyle = '#6f463f'
+  for (let i = 0; i < 24; i++) g.fillRect(x + 4 + i, y + 27 - i, 3, 3)
+  for (const dx of [2, T - 7]) {
+    g.fillStyle = COULEUR.trait
+    g.fillRect(x + dx - 1, y + 2, 7, T - 3)
+    g.fillStyle = '#b0735a'
+    g.fillRect(x + dx, y + 2, 5, T - 4)
+    g.fillStyle = COULEUR.trait
+    g.fillRect(x + dx + 2, y + 6, 1, 1)
+    g.fillRect(x + dx + 2, y + 25, 1, 1)
+  }
+  g.fillStyle = '#d3a684'
+  g.fillRect(x + 1, y, T - 2, 2)
+}
+
+/** Échelle de bois, du pont (y) jusqu'au plancher du dessous. */
+function echelle(g: Ctx, x: number, y: number, h: number): void {
+  g.fillStyle = '#1c161b'
+  g.fillRect(x + 4, y + 2, T - 8, T - 4)
+  for (let j = y + 6; j < y + h; j += 9) {
+    g.fillStyle = COULEUR.trait
+    g.fillRect(x + 6, j - 1, T - 12, 5)
+    g.fillStyle = '#c48a66'
+    g.fillRect(x + 7, j, T - 14, 2)
+  }
+  for (const dx of [4, T - 9]) {
+    g.fillStyle = COULEUR.trait
+    g.fillRect(x + dx - 1, y - 2, 7, h + 2)
+    g.fillStyle = '#b57c5c'
+    g.fillRect(x + dx, y - 1, 5, h)
+    g.fillStyle = '#dcae86'
+    g.fillRect(x + dx, y - 1, 2, h)
+  }
+}
+
+/** Fourneau de brique : le feu est la lumière du pont. */
+function fourneau(g: Ctx, x: number, bas: number): void {
+  g.fillStyle = COULEUR.trait
+  g.fillRect(x, bas - 46, 60, 46)
+  for (let j = 0; j < 7; j++) {
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle = (i + j) % 3 ? '#8a5a52' : '#9c6a5e'
+      g.fillRect(x + 2 + i * 12 - (j % 2) * 4 + (i === 0 && j % 2 ? 4 : 0), bas - 40 + j * 6, i === 0 && j % 2 ? 7 : 11, 5)
+    }
+  }
+  g.fillStyle = COULEUR.trait
+  g.fillRect(x - 3, bas - 48, 66, 7)
+  g.fillStyle = '#b9a79a'
+  g.fillRect(x - 2, bas - 47, 64, 3)
+  // Conduit
+  g.fillStyle = COULEUR.trait
+  g.fillRect(x + 38, bas - 96, 16, 49)
+  g.fillStyle = '#6d6f7e'
+  g.fillRect(x + 40, bas - 96, 6, 48)
+  // Gueule du four
+  g.fillStyle = '#1c161b'
+  g.fillRect(x + 12, bas - 28, 26, 24)
+  g.fillRect(x + 15, bas - 31, 20, 4)
+  for (const [i, h, c] of [[0, 12, '#d9713f'], [6, 17, '#f2b45a'], [12, 14, '#d9713f'], [18, 9, '#f2b45a'], [8, 9, '#fff0c4']] as const) {
+    g.fillStyle = c
+    g.fillRect(x + 14 + i, bas - 5 - h, 5, h)
+  }
+  // Marmite
+  g.fillStyle = COULEUR.trait
+  g.fillRect(x + 8, bas - 66, 26, 19)
+  g.fillRect(x + 5, bas - 68, 32, 4)
+  g.fillStyle = '#5b5f73'
+  g.fillRect(x + 10, bas - 64, 22, 15)
+  g.fillStyle = '#8389a0'
+  g.fillRect(x + 11, bas - 63, 4, 10)
+}
+
+/** Poêles, louches et jambons pendus à une barre. */
+function batterieDeCuisine(g: Ctx, x: number, y: number): void {
+  g.fillStyle = COULEUR.trait
+  g.fillRect(x, y, 80, 4)
+  for (let i = 0; i < 5; i++) {
+    const cx = x + 8 + i * 16
+    g.fillStyle = COULEUR.trait
+    g.fillRect(cx, y + 3, 2, 14)
+    if (i % 3 === 0) {
+      g.fillRect(cx - 6, y + 16, 14, 14)
+      g.fillStyle = '#7d8196'
+      g.fillRect(cx - 5, y + 17, 12, 12)
+      g.fillStyle = '#a9adbd'
+      g.fillRect(cx - 4, y + 18, 3, 7)
+    } else if (i % 3 === 1) {
+      g.fillRect(cx - 5, y + 12, 12, 22)
+      g.fillStyle = '#b5665a'
+      g.fillRect(cx - 4, y + 16, 10, 17)
+      g.fillStyle = '#e0b7a0'
+      g.fillRect(cx - 1, y + 13, 4, 5)
+    } else {
+      g.fillRect(cx - 1, y + 12, 4, 16)
+      g.fillRect(cx - 4, y + 26, 10, 7)
+      g.fillStyle = '#d0a45c'
+      g.fillRect(cx - 3, y + 27, 8, 5)
+    }
   }
 }
 
@@ -371,16 +504,16 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
   const H = 17 * T
   const [c, g] = toile(MARGE.gauche + L + MARGE.droite, MARGE.haut + H + MARGE.bas)
   const r = des(numero)
-  const nav: Navire = { toile: c, largeur: L, hauteur: H, bougies: [], hublots: [], drapeaux: [L - 2.4 * T], pendus: [] }
+  const nuit = deNuit(niveau.ambiance)
+  const nav: Navire = { toile: c, largeur: L, hauteur: H, bougies: [], hublots: [], feux: [], drapeaux: [L - 2.4 * T], pendus: [] }
   g.translate(MARGE.gauche, MARGE.haut)
 
-  greement(g, L, numero)
+  greement(g, L, nuit)
   coque(g, L, H, r)
 
   // Dunette : le ciel passe par-dessus le bastingage
   g.clearRect(T, 26, L - 2 * T, 3 * T + 6)
-  const mats = [0.17, 0.5, 0.82].map((f) => Math.round(L * f))
-  for (const x of mats) mat(g, x, 26, 4 * T)
+  for (const x of matures(L)) mat(g, x, 26, 4 * T)
   bastingage(g, T, L - T, 4 * T)
 
   // Intérieurs
@@ -407,51 +540,55 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     poser(g, nom, i, x, y0(e) + 3 * T - h + dy, miroir)
   }
 
-  // Batterie : un sabord par travée, boulets et écouvillons
-  for (let x = 6.5 * T, n = 0; x < L - 3 * T; x += 5 * T, n++) {
-    if (!libre(x, 1, 60)) continue
-    nav.hublots.push({ x: x - 16, y: y0(1) + 22 })
-    lumieres.push({ x: x - 8, y: y0(1) + 58, r: 66, chaude: false })
-    if (n % 2) for (const [i, j] of [[0, 0], [11, 0], [22, 0], [5, -9], [16, -9]] as const) poser(g, 'boulet', 0, x - 20 + i, y0(1) + 3 * T - 14 + j)
-    else ratelier(g, x - 22, y0(1) + 3 * T)
+  const travee: Record<Decor, (x: number, e: number, n: number) => void> = {
+    batterie: (x, e, n) => {
+      nav.hublots.push({ x: x - 16, y: y0(e) + 22 })
+      lumieres.push({ x: x - 8, y: y0(e) + 58, r: 66, chaude: false })
+      if (n % 2) for (const [i, j] of [[0, 0], [11, 0], [22, 0], [5, -9], [16, -9]] as const) poser(g, 'boulet', 0, x - 20 + i, y0(e) + 3 * T - 14 + j)
+      else ratelier(g, x - 22, y0(e) + 3 * T)
+    },
+    cabines: (x, e, n) => {
+      const genre = (n + numero) % 4
+      if (genre === 0) hamac(g, x - 32, y0(e) + 30, r)
+      else if (genre === 1) {
+        nav.hublots.push({ x: x - 16, y: y0(e) + 18 })
+        lumieres.push({ x: x - 6, y: y0(e) + 56, r: 64, chaude: false })
+        sol('fut', 3, x + 12, e)
+      } else if (genre === 2) etagere(g, x - 48, y0(e) + 30, r)
+      else for (const dx of [-34, 2]) poser(g, 'carte', 0, x + dx, y0(e) + 20)
+    },
+    cuisine: (x, e, n) => {
+      if (n % 3 === 0) {
+        fourneau(g, x - 30, y0(e) + 3 * T)
+        nav.feux.push({ x: x - 16, y: y0(e) + 3 * T - 5 })
+        lumieres.push({ x, y: y0(e) + 3 * T - 16, r: 92, chaude: true })
+      } else if (n % 3 === 1) batterieDeCuisine(g, x - 40, y0(e) + 14)
+      else etagere(g, x - 48, y0(e) + 26, r)
+    },
+    cale: (x, e, n) => {
+      if ((n + numero) % 3 === 2) {
+        poser(g, 'chaine_g', 0, x - 28, y0(e))
+        poser(g, 'chaine_p', 0, x + 4, y0(e))
+        return
+      }
+      // Cargaison contre la muraille. Pas de baril ici : un baril visible est toujours un baril de poudre
+      const [l, h] = taille('caisse')
+      for (const [i, j] of [[-1.5, 0], [-0.5, 0], [0.5, 0], [-1, 1], [0, 1], [-0.5, 2]] as const) {
+        if (j < 2 || r() > 0.4) poser(g, 'caisse', 0, x + i * (l + 1), y0(e) + 3 * T - h - (h - 5) * j)
+      }
+    },
   }
-  // Cabines : hamacs, cartes, coffres et échoppe de bouteilles
-  for (let x = 6.5 * T, n = 0; x < L - 3 * T; x += 5 * T, n++) {
-    if (!libre(x, 2, 60)) continue
-    const genre = (n + numero) % 4
-    if (genre === 0) hamac(g, x - 32, y0(2) + 30, r)
-    else if (genre === 1) {
-      nav.hublots.push({ x: x - 16, y: y0(2) + 18 })
-      lumieres.push({ x: x - 6, y: y0(2) + 56, r: 64, chaude: false })
-      sol('caisse', 0, x - 20, 2)
-      sol('fut', 3, x + 12, 2)
-    } else if (genre === 2) etagere(g, x - 48, y0(2) + 30, r)
-    else {
-      for (const dx of [-34, 2]) poser(g, 'carte', 0, x + dx, y0(2) + 20)
-      sol('caisse', 0, x - 28, 2)
-      sol('caisse', 0, x + 2, 2)
-      poser(g, 'fut', 2, x - 28, y0(2) + 3 * T - 22 - 32)
-    }
-  }
-  // Cale : cargaison empilée, chaînes
-  for (let x = 6.5 * T, n = 0; x < L - 3 * T; x += 5 * T, n++) {
-    if (!libre(x, 3, 70) || niveau.carte[14]![Math.floor(x / T)] !== VIDE) continue
-    if ((n + numero) % 3 === 2) {
-      poser(g, 'chaine_g', 0, x - 28, y0(3))
-      poser(g, 'chaine_p', 0, x + 4, y0(3))
-      sol('caisse', 0, x - 14, 3)
-      continue
-    }
-    const nom: Nom = (n + numero) % 3 === 0 ? 'baril' : 'caisse'
-    const [l, h] = taille(nom)
-    for (const [i, j] of [[-1.5, 0], [-0.5, 0], [0.5, 0], [-1, 1], [0, 1], [-0.5, 2]] as const) {
-      if (j < 2 || r() > 0.4) poser(g, nom, 0, x + i * (l + 1), y0(3) + 3 * T - h - (h - 5) * j)
+  // Chaque travée reçoit le mobilier de son pont : sabords, hamacs, fourneaux ou cargaison
+  for (let e = 1; e < 4; e++) {
+    const genre = niveau.decor[e - 1]!
+    for (let x = 6.5 * T, n = 0; x < L - 3 * T; x += 5 * T, n++) {
+      if (libre(x, e, 60) && !barre(niveau, e, x)) travee[genre](x, e, n)
     }
   }
   // Lanternes, au milieu des membrures
   for (let e = 1; e < 4; e++) {
     for (let x = (e % 2 ? 4 : 9) * T; x < L - T; x += 10 * T) {
-      if (niveau.carte[e * 4]![Math.floor(x / T)] === VIDE || (e === 3 && niveau.carte[14]![Math.floor(x / T)] !== VIDE)) x += T * 3
+      if (niveau.carte[e * 4]![Math.floor(x / T)] === VIDE || barre(niveau, e, x)) x += T * 3
       poser(g, 'chaine_p', 0, x - 16, y0(e))
       nav.bougies.push({ x, y: y0(e) + 38 })
       lumieres.push({ x, y: y0(e) + 36, r: e === 3 ? 118 : 146, chaude: true })
@@ -469,10 +606,10 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
   cloison(g, 0, 1, 17)
   cloison(g, large - 1, 1, 17)
   for (const ligne of [4, 8, 12, 16]) pont(g, niveau.carte, ligne, r)
-  for (let x = 1; x < large - 1; x++) if (niveau.carte[14]![x] !== VIDE) cloison(g, x, 13, 16)
+  for (let e = 1; e < 4; e++) for (let x = 1; x < large - 1; x++) if (niveau.carte[e * 4 + 1]![x] !== VIDE) cloison(g, x, e * 4 + 1, e * 4 + 4)
   g.setTransform(1, 0, 0, 1, 0, 0)
   // Le gréement et la lisse s'effacent derrière la dunette ; l'ossature garde un ton moyen
-  assourdir(g, 0, 0, c.width, MARGE.haut + 4 * T, 0.6, 0.55, numero === 2 ? [44, 58, 82] : [132, 140, 138])
+  assourdir(g, 0, 0, c.width, MARGE.haut + 4 * T, 0.6, 0.55, PLEIN_AIR[niveau.ambiance])
   assourdir(g, 0, MARGE.haut + 4 * T, MARGE.gauche + T, H + MARGE.bas - 4 * T, 0.7, 0.75, [44, 36, 42])
   assourdir(g, MARGE.gauche + L - T, MARGE.haut + 4 * T, MARGE.droite + T, H + MARGE.bas - 4 * T, 0.7, 0.75, [44, 36, 42])
   for (const ligne of [4, 8, 12, 16]) assourdir(g, MARGE.gauche + T, MARGE.haut + ligne * T, L - 2 * T, T, 0.62, 0.62, [66, 50, 52])
@@ -487,10 +624,16 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
       g.fillRect(x * T, ligne * T + 1, T, 1)
     }
   }
+  for (let y = 1; y < 16; y++) {
+    for (let x = 1; x < large - 1; x++) {
+      if (niveau.carte[y]![x] === CAISSE) caisse(g, x * T, y * T)
+      else if (niveau.carte[y]![x] === ECHELLE) echelle(g, x * T, y * T, 4 * T)
+    }
+  }
   const silhouettes = [0, 1, 2].map(pendu)
   for (let e = 1; e < 4; e++) {
     for (let x = (3 + e * 2) * T, n = e; x < L - 3 * T; x += (6 + (n % 3)) * T, n++) {
-      if (niveau.carte[e * 4]![Math.floor(x / T)] !== VIDE) nav.pendus.push({ x, y: y0(e), img: silhouettes[n % 3]! })
+      if (niveau.carte[e * 4]![Math.floor(x / T)] === 0) nav.pendus.push({ x, y: y0(e), img: silhouettes[n % 3]! })
     }
   }
   // La ligne 0 est solide : c'est la grande vergue, voile ferlée
@@ -499,7 +642,7 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     const v = Math.round(Math.abs(Math.sin(x / 13)) * 5)
     g.fillStyle = COULEUR.trait
     g.fillRect(x, 6 - v, 1, 15 + v)
-    g.fillStyle = numero === 2 ? (x % 41 < 26 ? '#7a6a86' : '#5d5070') : x % 41 < 26 ? COULEUR.voile : COULEUR.voileOmbre
+    g.fillStyle = nuit ? (x % 41 < 26 ? '#7a6a86' : '#5d5070') : x % 41 < 26 ? COULEUR.voile : COULEUR.voileOmbre
     g.fillRect(x, 8 - v, 1, 11 + v)
     if (x % 41 < 2) {
       g.fillStyle = COULEUR.trait
@@ -507,7 +650,7 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     }
   }
   g.setTransform(1, 0, 0, 1, 0, 0)
-  assourdir(g, MARGE.gauche, MARGE.haut, L, 26, 0.6, 0.5, numero === 2 ? [44, 58, 82] : [120, 128, 128])
+  assourdir(g, MARGE.gauche, MARGE.haut, L, 26, 0.6, 0.5, PLEIN_AIR[niveau.ambiance])
   g.translate(MARGE.gauche, MARGE.haut)
   // Une porte sur la dunette ouvre dans un roufle, pas dans le vide
   for (const p of niveau.portes) {
@@ -530,6 +673,6 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     poser(g, 'barre', 0, 2 * T - 14, 4 * T - 42)
   }
   // Le nom, sur le flanc
-  ecrire(g, numero === 1 ? 'GOELAND' : 'SORCIERE', L + 18, 5 * T + 4, 1, 10)
+  ecrire(g, NOMS[numero - 1]!, L + 18, 5 * T + 4, 1, 10)
   return nav
 }

@@ -1,6 +1,6 @@
 // Écran titre : le galion entier, de profil. À l'appel de Jouer, le bordé tombe à l'eau et découvre
 // le vrai niveau 1, réduit cinq fois ; la caméra s'en approche par grossissements entiers.
-import type { Niveau } from '../sim/collisions'
+import type { Niveau } from '../sim/niveaux'
 import { poser, T, toile, type Ctx } from './atlas'
 import { houle, peindreCiel, peindreMer } from './ciel'
 import { AVANCE, BORD as BORD_VU, REPOS } from './scene'

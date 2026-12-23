@@ -93,6 +93,7 @@ body {
   margin: 0 0 22px;
   color: var(--goudron-sombre);
   font-weight: 500;
+  text-wrap: balance;
 }
 
 .titre nav {
@@ -102,6 +103,7 @@ body {
 }
 
 .titre .bouton.principal,
+.titre .bouton.large,
 .titre .bouton:last-child {
   grid-column: 1 / -1;
 }
@@ -137,11 +139,20 @@ body {
   min-height: 76px;
 }
 
-.bouton:hover {
+.bouton.principal.long {
+  font-size: 24px;
+}
+
+.bouton:disabled {
+  filter: saturate(0.35) brightness(0.72);
+  cursor: default;
+}
+
+.bouton:not(:disabled):hover {
   filter: brightness(1.12);
 }
 
-.bouton:active {
+.bouton:not(:disabled):active {
   transform: translateY(2px);
   filter: brightness(0.92);
 }
@@ -192,6 +203,65 @@ body {
 .actions {
   display: grid;
   gap: 8px;
+}
+
+.bilan {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 16px;
+}
+
+.bilan div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+  color: #fff3dc;
+}
+
+.bilan div + div {
+  border-top: 2px solid rgb(75 42 42 / 0.55);
+}
+
+.bilan dd {
+  margin: 0;
+  font-weight: 600;
+  color: #ffd98a;
+}
+
+.galions {
+  width: min(760px, 100%);
+}
+
+.galions ol {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.galions li .bouton {
+  width: 100%;
+  height: 100%;
+  min-height: 88px;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+  line-height: 1.1;
+}
+
+.galions strong {
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.galions span,
+.galions small {
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .reglage {
@@ -274,7 +344,7 @@ input[type='range']::-moz-range-thumb {
   bottom: 24px;
   transform: translateX(-50%);
   width: max-content;
-  max-width: min(560px, 100vw);
+  max-width: min(640px, 100vw);
   margin: 0;
   padding: 0;
   color: var(--goudron-sombre);
@@ -304,8 +374,8 @@ input[type='range']::-moz-range-thumb {
 }
 
 #tactile button {
-  width: 72px;
-  height: 72px;
+  width: 68px;
+  height: 68px;
   padding: 0;
   border: 0;
   background: none;
@@ -351,6 +421,25 @@ input[type='range']::-moz-range-thumb {
     margin-bottom: 12px;
   }
 
+  /* Réglages, crédits, langue et choix du galion tiennent en deux lignes */
+  .titre .bouton.large,
+  .titre .bouton.large ~ .bouton:last-child {
+    grid-column: auto;
+  }
+
+  .titre nav {
+    gap: 6px;
+  }
+
+  .titre .bouton {
+    font-size: 15px;
+    min-height: 46px;
+  }
+
+  .titre .bouton.principal.long {
+    font-size: 20px;
+  }
+
   .titre .bouton.principal {
     min-height: 62px;
     border-width: 12px 24px;
@@ -382,10 +471,46 @@ input[type='range']::-moz-range-thumb {
     font-size: 16px;
   }
 
+  .bilan {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+    margin-bottom: 8px;
+  }
+
+  .bilan div:nth-child(2) {
+    border-top: 0;
+  }
+
+  .galions ol {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .galions li .bouton {
+    min-height: 84px;
+  }
+
+  .galions strong {
+    font-size: 17px;
+  }
+
+  .galions span,
+  .galions small {
+    font-size: 13px;
+  }
+
+  .galions {
+    width: min(720px, 100%);
+  }
+
   .papier {
     bottom: 6px;
-    max-width: calc(100vw - 400px);
-    border-width: 26px 28px 24px;
+    max-width: calc(100vw - 460px);
+    border-width: 24px 26px 22px;
+    border-image-width: 40px;
+    font-size: 15px;
+    line-height: 1.15;
   }
 }
 
@@ -427,6 +552,28 @@ input[type='range']::-moz-range-thumb {
   }
 
   #tactile {
-    bottom: 84px;
+    bottom: 60px;
+  }
+
+  #tactile div {
+    gap: 8px;
+  }
+
+  #tactile button {
+    width: 56px;
+    height: 56px;
+  }
+
+  .galions ol {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .galions li .bouton {
+    min-height: 74px;
+  }
+
+  .galions strong {
+    font-size: 20px;
   }
 }

@@ -57,22 +57,24 @@ Aucun fichier d'origine inconnue n'est repris ici. Les images de Pixel Frog ont 
 
 | Fichier de `web/public/` | Source | Assemblage |
 |---|---|---|
-| `atlas.png` : capitaine, effets d'épée, poussière | Treasure Hunters, Captain Clown Nose | `tools/atlas_web.py` |
-| `atlas.png` : crabes | Treasure Hunters, The Crusty Crew | idem |
+| `atlas.png` : capitaine, effets d'épée, attaque plongeante, poussière | Treasure Hunters, Captain Clown Nose | `tools/atlas_web.py` |
+| `atlas.png` : crabes, dents (Fierce Tooth), étoiles (Pink Star) | Treasure Hunters, The Crusty Crew | idem |
+| `atlas.png` : chef des pirates (Captain), bombes, explosions | Pirate Bomb | idem |
 | `atlas.png` : tuiles du navire, portes, hublots, bougies, chaînes, tonneaux, bouteilles | Treasure Hunters, Pirate Ship | idem |
 | `atlas.png` : coque du canot, ancre, éclaboussures, tonneau, caisse, coffre | Treasure Hunters, Merchant Ship | idem |
 | `atlas.png` : nuages, palmier, île, reflets, barre, pavillon | Treasure Hunters, Palm Tree Island | idem |
-| `atlas.png` : canon et boulets | Treasure Hunters, Shooter Traps | idem |
-| `atlas.png` : carte | Treasure Hunters, Pirate Treasure | idem |
+| `atlas.png` : canons et boulets, coquillages et perles, totems et piques de bois | Treasure Hunters, Shooter Traps | idem |
+| `atlas.png` : carte, pièces d'or, potion rouge et leurs effets | Treasure Hunters, Pirate Treasure | idem |
 | `atlas.png` : barre de vie, lettres, touches ; `ui/*.png` | Treasure Hunters, Wood and Paper UI ; les planches du panneau sont redessinées par le script | idem |
 | `atlas.png` : roi | Kings and Pigs, King Human | idem |
 | `atlas.png` : grenouille | Pixel Adventure 1, Ninja Frog | idem |
 | `icone.png`, `partage.png` | Atlas et capture du jeu | Équipe du projet |
 | `sons/*.mp3` | Fichiers de `res/audioRes/` cités plus haut | `tools/sons_web.py` |
-| `niveaux/*.png` | Copies de `res/images/nivs/` | Un test vérifie qu'elles sont identiques |
 | Police Pixelify Sans | The Pixelify Sans Project Authors, licence OFL 1.1 | Paquet `@fontsource/pixelify-sans` |
 
-La coque, les mâts, les voiles, les membrures, les longues planches, le ciel et la mer sont dessinés par le code (`web/src/rendu/`).
+La coque, les mâts, les voiles, les membrures, les longues planches, les échelles, les fourneaux, les fanaux, le ciel, la pluie et la mer sont dessinés par le code (`web/src/rendu/`). Les effets sonores propres à la version web sont synthétisés par `web/src/son.ts`.
+
+Les galions 1 et 5 reprennent les cartes `res/images/nivs/1.png` et `2.png` de l'équipe, réécrites dans `web/src/sim/niveaux.ts` ; un test les compare aux fichiers d'origine. Les quatre autres galions ont été écrits pour la version web.
 
 ## Origine inconnue
 

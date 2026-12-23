@@ -1,50 +1,57 @@
-// Scénario du clip de présentation : une chute d'étage, un combat et des sauvetages.
-// Le départ est placé près de l'action ; ensuite, le pilote joue avec de vraies touches et les vraies règles.
-import { piloter } from './pilote.mjs'
+// Scénario du clip de présentation : un baril renvoyé sur une dent et un crabe, puis le duel contre le chef.
+// Les deux départs sont placés près de l'action ; ensuite, tout se joue avec de vraies touches et les vraies règles.
+import { clavier } from './clavier.mjs'
 
-const TOUCHES = { gauche: 'ArrowLeft', droite: 'ArrowRight', saut: 'Space' }
+const placer = (page, galion, colonne, etage) =>
+  page.evaluate(([n, c, e]) => {
+    window.__drol.lancer(n, 0)
+    document.getElementById('consigne').style.display = 'none'
+    const j = window.__drol.monde.joueur
+    j.x = c * 58
+    j.y = (e * 4 + 4) * 58 - 55
+    j.enLAir = false
+    j.sens = 1
+  }, [galion, colonne, etage])
+
+async function piloter(page, ms) {
+  const pilote = clavier(page)
+  const fin = Date.now() + ms
+  while (Date.now() < fin) {
+    await pilote.pas()
+    await page.waitForTimeout(8)
+  }
+  for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']) await page.keyboard.up(k)
+}
 
 export async function preparer(page) {
-  await page.evaluate(() => {
-    window.__drol.lancer(1, 15)
-    document.getElementById('consigne').style.display = 'none'
-    const { monde: m, scene } = window.__drol
-    const vigie = m.equipage.find((e) => e.y < 232)
-    vigie.sauve = true
-    scene.passagers.push({ genre: vigie.genre, t: 9999 })
-    m.joueur.x = 38 * 58
-    m.joueur.y = 177
-    m.joueur.enLAir = false
-    m.joueur.sens = -1
-  })
-  await page.waitForFunction(() => window.__drol.monde.crabes.length > 0 && window.__drol.monde.maj > 480)
+  await placer(page, 3, 28.4, 0)
   await page.evaluate(() => {
     const { monde: m, scene } = window.__drol
-    const crabes = m.crabes.filter((c) => c.y > 232 && c.y < 464)
-    crabes[0].x = 25 * 58
-    crabes[1].x = 16.5 * 58
+    const sur = (espece, c) => Object.assign(m.ennemis.find((e) => e.espece === espece && Math.abs(e.x / 58 - c) < 5), { x: c * 58, sens: -1, repos: 400 })
+    sur('dent', 33.6)
+    sur('crabe', 35)
     scene.arret = 1e9
+    // Le réglage « secousses » du jeu, coupé : l'image se compresse mieux
+    scene.options.secousses = false
   })
-  await page.waitForTimeout(700)
+  await page.waitForTimeout(500)
 }
 
 export async function jouer(page) {
   await page.addStyleTag({ content: '#curseur-clip { display: none }' })
   await page.evaluate(() => (window.__drol.scene.arret = 0))
-  const tenues = {}
-  const fin = Date.now() + 9200
-  while (Date.now() < fin) {
-    const m = await page.evaluate(() => {
-      const { joueur, crabes, equipage, carte } = window.__drol.monde
-      return { joueur, crabes, equipage, carte }
-    })
-    const t = piloter(m)
-    for (const [k, touche] of Object.entries(TOUCHES)) {
-      if (t[k] === !!tenues[k]) continue
-      tenues[k] = t[k]
-      await page.keyboard[t[k] ? 'down' : 'up'](touche)
-    }
-    if (t.frappe) await page.keyboard.press('KeyX')
-    await page.waitForTimeout(12)
-  }
+  await page.waitForTimeout(600)
+  await page.keyboard.down('ArrowRight')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('KeyX')
+  await page.keyboard.up('ArrowRight')
+  await page.waitForTimeout(1050)
+  await piloter(page, 250)
+  // Le duel : le chef est réveillé et prépare ses bombes
+  await placer(page, 6, 25, 0)
+  await page.evaluate(() => {
+    const b = window.__drol.monde.boss
+    Object.assign(b, { etat: 'repos', t: 110, motif: 1 })
+  })
+  await piloter(page, 6000)
 }

@@ -1,4 +1,4 @@
-// Portage de utils.HelpMethods et Niveaux.Level (Java). Mêmes unités : des pixels de la fenêtre
+// Portage de utils.HelpMethods (Java). Mêmes unités : des pixels de la fenêtre
 // Java, avec des cases de 58 px. Les positions passent par Math.fround, car Java les garde en float.
 
 export const CASE = 58
@@ -21,34 +21,8 @@ export interface Point {
   y: number
 }
 
-export interface Niveau {
-  carte: Carte
-  portes: Point[]
-  rois: Point[]
-  grenouilles: Point[]
-}
-
 const f = Math.fround
 const ent = Math.trunc
-
-/** Rouge : décor. Vert à 1 : porte. Bleu à 0 : roi, bleu à 1 : grenouille. */
-export function lireNiveau(rgba: ArrayLike<number>, largeur: number, hauteur: number): Niveau {
-  const n: Niveau = { carte: [], portes: [], rois: [], grenouilles: [] }
-  for (let y = 0; y < hauteur; y++) {
-    const ligne: number[] = []
-    for (let x = 0; x < largeur; x++) {
-      const i = (y * largeur + x) * 4
-      const rouge = rgba[i]!
-      ligne.push(rouge >= 48 ? 0 : rouge)
-      const p = { x: x * CASE, y: y * CASE }
-      if (rgba[i + 1] === 1) n.portes.push(p)
-      if (rgba[i + 2] === 0) n.rois.push(p)
-      if (rgba[i + 2] === 1) n.grenouilles.push(p)
-    }
-    n.carte.push(ligne)
-  }
-  return n
-}
 
 export function caseSolide(cx: number, cy: number, carte: Carte): boolean {
   return carte[cy]![cx] !== VIDE
