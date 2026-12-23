@@ -417,7 +417,11 @@ export class Scene {
       if (x > -40 && x < L) g.drawImage(p.img, x, p.y - cy)
     }
     this.menacesHorsChamp(g, cx, cy, L)
-    this.hud.dessiner(vue, cx, cy)
+    // Le chef dépasse le capitaine d'une tête : c'est lui que l'interface ne doit pas cacher pendant le duel
+    const chef = this.monde.boss
+    const hauts = [pieds(this.lisse(-1, this.monde.joueur, a))[1] - 29]
+    if (chef && chef.etat !== 'dort') hauts.push(pieds(chef)[1] - 68)
+    this.hud.dessiner(vue, cx, cy, (Math.min(...hauts) - cy) * vue.f)
   }
 
   private decorAnime(g: Ctx, visible: (x: number) => boolean): void {
