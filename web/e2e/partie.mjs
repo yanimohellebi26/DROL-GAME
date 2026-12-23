@@ -1,7 +1,7 @@
 // Joue les deux niveaux dans un vrai navigateur, au clavier seul, du titre à l'écran de victoire.
 //   node e2e/partie.mjs [url] [dossier de captures]
 // Sans url, sert le contenu de dist/ (lancer npm run build avant).
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { piloter } from './pilote.mjs'
@@ -18,7 +18,9 @@ const verifier = (vrai, quoi) => {
   console.log('ok', quoi)
 }
 
-const nav = await chromium.launch({ executablePath: process.env.CHROME || undefined })
+// Chrome du poste s'il est installé, sinon le Chromium de Playwright (CI)
+const CHROME = '/opt/google/chrome/chrome'
+const nav = await chromium.launch({ executablePath: existsSync(CHROME) ? CHROME : undefined })
 try {
   const contexte = await nav.newContext({ viewport: { width: 1280, height: 720 }, locale: 'fr-FR' })
   const page = await contexte.newPage()

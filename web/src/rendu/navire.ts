@@ -19,6 +19,20 @@ export interface Navire {
   bougies: { x: number; y: number }[]
   hublots: { x: number; y: number }[]
   drapeaux: number[]
+  /** Silhouettes d'avant-plan, pendues sous les ponts : toujours au-dessus des têtes. */
+  pendus: { x: number; y: number; img: HTMLCanvasElement }[]
+}
+
+/** Assourdit une zone : moins de couleur, moins d'écart entre clair et sombre, autour du ton `vers`. */
+function assourdir(g: Ctx, x: number, y: number, l: number, h: number, couleur: number, ecart: number, vers: [number, number, number]): void {
+  const d = g.getImageData(x, y, l, h)
+  const p = d.data
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue
+    const gris = p[i]! * 0.3 + p[i + 1]! * 0.59 + p[i + 2]! * 0.11
+    for (let v = 0; v < 3; v++) p[i + v] = vers[v]! + (gris + (p[i + v]! - gris) * couleur - vers[v]!) * ecart
+  }
+  g.putImageData(d, x, y)
 }
 
 /** Tirage reproductible : le même niveau a toujours le même décor. */
@@ -266,8 +280,8 @@ function eclairer(g: Ctx, x: number, y: number, l: number, h: number, lumieres: 
       const b = palier(bleu)
       const k = (j * l + i) * 4
       // Ombre goudronnée : on garde peu de lumière du mur, puis on en rend près des sources
-      const m = 0.26 + 0.42 * a + 0.12 * b
-      p[k] = p[k]! * m * (1 + 0.12 * a - froid * 0.18) + 16 * a
+      const m = 0.24 + 0.24 * a + 0.08 * b
+      p[k] = p[k]! * m * (1 + 0.1 * a - froid * 0.18) + 10 * a
       p[k + 1] = p[k + 1]! * m * (1 + 0.02 * a) + 6 * a + 5 * b
       p[k + 2] = p[k + 2]! * m * (0.98 - 0.22 * a + 0.16 * b + froid * 0.12) + 10 * b
     }
@@ -294,6 +308,56 @@ function hamac(g: Ctx, x: number, y: number, r: () => number): void {
   }
 }
 
+/** Écouvillons et refouloirs, rangés debout contre la muraille. */
+function ratelier(g: Ctx, x: number, bas: number): void {
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = COULEUR.trait
+    g.fillRect(x + i * 12, bas - 56, 5, 56)
+    g.fillStyle = COULEUR.planche
+    g.fillRect(x + i * 12 + 1, bas - 55, 2, 55)
+    g.fillStyle = COULEUR.trait
+    g.fillRect(x + i * 12 - 3, bas - 60, 11, i % 2 ? 12 : 7)
+    g.fillStyle = i % 2 ? '#cfc0a8' : COULEUR.planche
+    g.fillRect(x + i * 12 - 2, bas - 59, 9, i % 2 ? 10 : 5)
+  }
+  g.fillStyle = COULEUR.trait
+  g.fillRect(x - 6, bas - 34, 54, 5)
+}
+
+const NOIR = '#191319'
+const REFLET = '#453338'
+/** Cordage lové, poulie ou filet, en silhouette. Aucun ne descend à plus de 34 px du plafond. */
+function pendu(genre: number): HTMLCanvasElement {
+  const [c, g] = toile(40, 36)
+  g.fillStyle = NOIR
+  if (genre === 0) {
+    g.fillRect(19, 0, 2, 14)
+    const anneau = (de: number, a: number, e: number) => {
+      for (let i = de; i < a; i++) {
+        const t = (i / 26) * Math.PI * 2
+        g.fillRect(Math.round(20 + Math.cos(t) * 7) - 2, Math.round(22 + Math.sin(t) * 9) - 2, e, e)
+      }
+    }
+    anneau(0, 26, 4)
+    g.fillStyle = REFLET
+    anneau(14, 20, 2)
+  } else if (genre === 1) {
+    g.fillRect(12, 0, 2, 12)
+    g.fillRect(24, 0, 2, 34)
+    g.fillRect(8, 11, 18, 14)
+    g.fillRect(10, 9, 14, 18)
+    g.fillStyle = REFLET
+    g.fillRect(10, 11, 2, 12)
+    g.fillRect(15, 16, 4, 4)
+  } else {
+    for (let x = 0; x < 40; x++) {
+      const bas = Math.round(10 + Math.sin((x / 39) * Math.PI) * 16)
+      for (let y = 0; y < bas; y++) if ((x + y) % 7 < 1 || (x - y + 70) % 7 < 1 || y > bas - 3) g.fillRect(x, y, 1, 1)
+    }
+  }
+  return c
+}
+
 function etagere(g: Ctx, x: number, y: number, r: () => number): void {
   for (const dy of [0, 26]) {
     morceau(g, 'poutres', T, T, 3 * T, T, x, y + dy)
@@ -307,7 +371,7 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
   const H = 17 * T
   const [c, g] = toile(MARGE.gauche + L + MARGE.droite, MARGE.haut + H + MARGE.bas)
   const r = des(numero)
-  const nav: Navire = { toile: c, largeur: L, hauteur: H, bougies: [], hublots: [], drapeaux: [L - 2.4 * T] }
+  const nav: Navire = { toile: c, largeur: L, hauteur: H, bougies: [], hublots: [], drapeaux: [L - 2.4 * T], pendus: [] }
   g.translate(MARGE.gauche, MARGE.haut)
 
   greement(g, L, numero)
@@ -343,13 +407,13 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     poser(g, nom, i, x, y0(e) + 3 * T - h + dy, miroir)
   }
 
-  // Batterie : un sabord et un canon par travée
+  // Batterie : un sabord par travée, boulets et écouvillons
   for (let x = 6.5 * T, n = 0; x < L - 3 * T; x += 5 * T, n++) {
     if (!libre(x, 1, 60)) continue
     nav.hublots.push({ x: x - 16, y: y0(1) + 22 })
     lumieres.push({ x: x - 8, y: y0(1) + 58, r: 66, chaude: false })
-    sol('canon', 0, x - 20, 1, n % 2 === 1)
-    for (const [i, j] of [[0, 0], [11, 0], [22, 0], [5, -9], [16, -9]] as const) poser(g, 'boulet', 0, x + 28 + i, y0(1) + 3 * T - 14 + j)
+    if (n % 2) for (const [i, j] of [[0, 0], [11, 0], [22, 0], [5, -9], [16, -9]] as const) poser(g, 'boulet', 0, x - 20 + i, y0(1) + 3 * T - 14 + j)
+    else ratelier(g, x - 22, y0(1) + 3 * T)
   }
   // Cabines : hamacs, cartes, coffres et échoppe de bouteilles
   for (let x = 6.5 * T, n = 0; x < L - 3 * T; x += 5 * T, n++) {
@@ -359,7 +423,7 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     else if (genre === 1) {
       nav.hublots.push({ x: x - 16, y: y0(2) + 18 })
       lumieres.push({ x: x - 6, y: y0(2) + 56, r: 64, chaude: false })
-      sol('coffre', 0, x - 20, 2)
+      sol('caisse', 0, x - 20, 2)
       sol('fut', 3, x + 12, 2)
     } else if (genre === 2) etagere(g, x - 48, y0(2) + 30, r)
     else {
@@ -375,13 +439,13 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     if ((n + numero) % 3 === 2) {
       poser(g, 'chaine_g', 0, x - 28, y0(3))
       poser(g, 'chaine_p', 0, x + 4, y0(3))
-      sol('coffre', 0, x - 16, 3)
+      sol('caisse', 0, x - 14, 3)
       continue
     }
     const nom: Nom = (n + numero) % 3 === 0 ? 'baril' : 'caisse'
     const [l, h] = taille(nom)
     for (const [i, j] of [[-1.5, 0], [-0.5, 0], [0.5, 0], [-1, 1], [0, 1], [-0.5, 2]] as const) {
-      if (j < 2 || r() > 0.4) poser(g, nom, 0, x + i * (l + 1), y0(3) + 3 * T - h * (j + 1))
+      if (j < 2 || r() > 0.4) poser(g, nom, 0, x + i * (l + 1), y0(3) + 3 * T - h - (h - 5) * j)
     }
   }
   // Lanternes, au milieu des membrures
@@ -398,6 +462,7 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
   }
   g.setTransform(1, 0, 0, 1, 0, 0)
   for (let e = 1; e < 4; e++) eclairer(g, MARGE.gauche + T, MARGE.haut + y0(e) - T, L - 2 * T, 4 * T, lumieres, e === 3 ? 1 : 0)
+  assourdir(g, MARGE.gauche + T, MARGE.haut + 4 * T, L - 2 * T, 13 * T, 0.62, 0.72, [36, 31, 40])
   g.translate(MARGE.gauche, MARGE.haut)
 
   // Ossature : tout ce qui arrête le joueur est clair, doré et cerné
@@ -405,6 +470,29 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
   cloison(g, large - 1, 1, 17)
   for (const ligne of [4, 8, 12, 16]) pont(g, niveau.carte, ligne, r)
   for (let x = 1; x < large - 1; x++) if (niveau.carte[14]![x] !== VIDE) cloison(g, x, 13, 16)
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  // Le gréement et la lisse s'effacent derrière la dunette ; l'ossature garde un ton moyen
+  assourdir(g, 0, 0, c.width, MARGE.haut + 4 * T, 0.6, 0.55, numero === 2 ? [44, 58, 82] : [132, 140, 138])
+  assourdir(g, 0, MARGE.haut + 4 * T, MARGE.gauche + T, H + MARGE.bas - 4 * T, 0.7, 0.75, [44, 36, 42])
+  assourdir(g, MARGE.gauche + L - T, MARGE.haut + 4 * T, MARGE.droite + T, H + MARGE.bas - 4 * T, 0.7, 0.75, [44, 36, 42])
+  for (const ligne of [4, 8, 12, 16]) assourdir(g, MARGE.gauche + T, MARGE.haut + ligne * T, L - 2 * T, T, 0.62, 0.62, [66, 50, 52])
+  g.translate(MARGE.gauche, MARGE.haut)
+  // Le bord où l'on marche est la ligne la plus claire du décor
+  for (const ligne of [4, 8, 12, 16]) {
+    for (let x = 1; x < large - 1; x++) {
+      if (!caseSolide(x, ligne, niveau.carte)) continue
+      g.fillStyle = '#d3a684'
+      g.fillRect(x * T, ligne * T, T, 1)
+      g.fillStyle = '#9a7262'
+      g.fillRect(x * T, ligne * T + 1, T, 1)
+    }
+  }
+  const silhouettes = [0, 1, 2].map(pendu)
+  for (let e = 1; e < 4; e++) {
+    for (let x = (3 + e * 2) * T, n = e; x < L - 3 * T; x += (6 + (n % 3)) * T, n++) {
+      if (niveau.carte[e * 4]![Math.floor(x / T)] !== VIDE) nav.pendus.push({ x, y: y0(e), img: silhouettes[n % 3]! })
+    }
+  }
   // La ligne 0 est solide : c'est la grande vergue, voile ferlée
   for (let x = 0; x < L; x += 4 * T) morceau(g, 'poutres', T, 2 * T, 4 * T, T, x, 14)
   for (let x = 6; x < L - 6; x++) {
@@ -418,6 +506,9 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
       g.fillRect(x, 6 - v, 1, 17 + v)
     }
   }
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  assourdir(g, MARGE.gauche, MARGE.haut, L, 26, 0.6, 0.5, numero === 2 ? [44, 58, 82] : [120, 128, 128])
+  g.translate(MARGE.gauche, MARGE.haut)
   // Une porte sur la dunette ouvre dans un roufle, pas dans le vide
   for (const p of niveau.portes) {
     if (p.y / 58 > 4) continue
@@ -432,14 +523,11 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     g.fillRect(x, 4 * T - 66, 2, 66)
     if (l === 88) g.fillRect(x + l - 2, 4 * T - 66, 2, 66)
   }
-  // Barre et barils sur la dunette
+  // Barre sur la dunette
   if (libre(3 * T, 0)) {
     g.fillStyle = COULEUR.trait
     g.fillRect(2 * T - 2, 4 * T - 16, 8, 16)
     poser(g, 'barre', 0, 2 * T - 14, 4 * T - 42)
-  }
-  for (const x of [mats[1]! + 16, mats[1]! + 44, mats[2]! - 46]) {
-    if (niveau.carte[4]![Math.floor((x + 13) / T)] !== VIDE && libre(x, 0, 60)) sol('baril', 0, x, 0)
   }
   // Le nom, sur le flanc
   ecrire(g, numero === 1 ? 'GOELAND' : 'SORCIERE', L + 18, 5 * T + 4, 1, 10)
