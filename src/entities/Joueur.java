@@ -20,6 +20,7 @@ import Network.packets.Packet02Move;
 import Network.packets.Packet03Attack;
 import Network.packets.Packet04Direction;
 import Network.packets.Packet05Score;
+import audios.AudioManager;
 import gamestates.Playing;
 import main.Game;
 import utils.LoadSave;
@@ -107,6 +108,7 @@ public class Joueur extends Entity{
 				tick = 0; 
 				index = 0;
 				playing.setJoueurMort(true);
+				son().playEffet(AudioManager.DIE);
 			}else if(index == GetSpriteAmount(DEAD) - 1 && tick >= VITESSE_ANIMATION - 1) {
 				playing.setGameOver(true);
 			}else {
@@ -157,6 +159,7 @@ public class Joueur extends Entity{
 	public void checkRescue(Rectangle2D.Float hitbox) {
 		boolean rescued = playing.checkMemberRescue(hitbox);
 		if(rescued) {
+			son().playEffet(AudioManager.SAUVETAGE);
 			score += 15;
 			envoieScore();
 		}
@@ -339,6 +342,7 @@ public class Joueur extends Entity{
 			return;
 		inAir = true;
 		vitesseAir = this.jumpSpeed;
+		son().playEffet(AudioManager.JUMP);
 	}
 
 	private void resetInAir() {
@@ -357,6 +361,9 @@ public class Joueur extends Entity{
 	}
 	
 	public void changeHealth(int val) {
+		 //Le coup mortel a son propre son, joué par update()
+		 if(val < 0 && vie + val > 0)
+			 son().playEffet(AudioManager.TOUCHE);
 		 vie += val;
 		 if(vie <= 0) {
 			 vie = 0;
@@ -364,6 +371,10 @@ public class Joueur extends Entity{
 		 }else if( vie >= maxVie) {
 			 vie = maxVie;
 		 }
+	}
+
+	private AudioManager son() {
+		return playing.getGame().getAudioManager();
 	}
 
 	private void loadAnimations() {
@@ -411,6 +422,8 @@ public class Joueur extends Entity{
 
 	
 	public void setAttack(boolean a) {
+		if(a && !attacking && vie > 0)
+			son().getSonAttack();
 		this.attacking = a;
 	}
 	public void setJump(boolean j) {

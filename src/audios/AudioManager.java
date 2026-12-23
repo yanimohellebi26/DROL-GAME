@@ -25,19 +25,25 @@ public class AudioManager {
 	public static int ATTACK_ONE = 4;
 	public static int ATTACK_TWO = 5;
 	public static int ATTACK_THREE = 6;
+	public static int TOUCHE = 7;
+	public static int SAUVETAGE = 8;
+
+	private static final int AUCUNE = -1;
 
 	private Clip[] sons, effets;
 	private int sonCourrant;
+	private int musique = AUCUNE;
+	private int[] nbEffets;
 	private float volume = 1f;
 	private boolean sonMute, effetMute;
 	private Random rand = new Random();
-	
+
 	public AudioManager() {
 		initSons();
 		initEffets();
-		playSon(MENU_1);
+		suivreMusique(MENU_1);
 	}
-	
+
 	private void initSons() {
 		String[] noms = {"menu", "level1", "level2"};
 		sons = new Clip[noms.length];
@@ -45,17 +51,18 @@ public class AudioManager {
 			sons[i] = getClip(noms[i]);
 		}
 	}
-	
+
 	private void initEffets() {
-		String[] noms = {"dead", "jump", "gameover", "lvlcompleted", "attack1", "attack2", "attack3"};
+		String[] noms = {"die", "jump", "gameover", "lvlcompleted", "attack1", "attack2", "attack3", "touche", "sauvetage"};
 		effets = new Clip[noms.length];
-		for(int i = 0 ; i < effets.length; i++) 
+		nbEffets = new int[noms.length];
+		for(int i = 0 ; i < effets.length; i++)
 			effets[i] = getClip(noms[i]);
-		
+
 		updateVolumeEffets();
 
 	}
-	
+
 	private Clip getClip(String nom) {
 		URL url = getClass().getResource("/audioRes/"+nom+".wav");
 		AudioInputStream audio;
@@ -70,55 +77,69 @@ public class AudioManager {
 		}
 		return null;
 	}
-	
+
 	public void setVolume(float vol) {
 		this.volume = vol;
 		updateVolumeSons();
 		updateVolumeEffets();
 	}
-	
+
 	public void stopSon() {
 		if(sons[sonCourrant] != null && sons[sonCourrant].isActive())
 			sons[sonCourrant].stop();
 	}
-	
+
 	public void setSonNiveau(int nivIndex) {
-		if(nivIndex%2 == 0) 
-			playSon(LEVEL_1);
+		suivreMusique(nivIndex%2 == 0 ? LEVEL_1 : LEVEL_2);
+	}
+
+	public void couperMusique() {
+		suivreMusique(AUCUNE);
+	}
+
+	//Appelée à chaque mise à jour du jeu : ne fait rien tant que la musique voulue ne change pas
+	public void suivreMusique(int son) {
+		if(son == musique)
+			return;
+		musique = son;
+		if(son == AUCUNE)
+			stopSon();
 		else
-			playSon(LEVEL_2);
-		
+			playSon(son);
 	}
-	public void setNiveauComplete() {
-		stopSon();
-		playEffet(LVL_COMPLETED);
-	}
-	
+
 	public void getSonAttack() {
 		int dep  = 4;
 		dep+= rand.nextInt(3);
 		playEffet(dep);
 	}
-	
+
 	public void playEffet(int effet) {
+		nbEffets[effet]++;
 		if(effets[effet] == null)
 			return;
+		effets[effet].stop();
 		effets[effet].setMicrosecondPosition(0);
 		effets[effet].start();
 	}
-	
-	public void playSon(int son) {
+
+	//Nombre de déclenchements, compté même sans carte son : c'est ce que vérifient les tests
+	public int getNbEffets(int effet) {
+		return nbEffets[effet];
+	}
+
+	private void playSon(int son) {
 		stopSon();
-		
+
 		sonCourrant = son;
 		if(sons[sonCourrant] == null)
 			return;
 		updateVolumeSons();
-		
+
 		sons[sonCourrant].setMicrosecondPosition(0);
 		sons[sonCourrant].loop(Clip.LOOP_CONTINUOUSLY);
 	}
-	
+
 	public void sonsMute() {
 		this.sonMute = !sonMute;
 		for(Clip c :sons) {
@@ -128,7 +149,7 @@ public class AudioManager {
 			booleanCtrl.setValue(sonMute);
 		}
 	}
-	
+
 	public void effetsMute() {
 		this.effetMute = !effetMute;
 		for(Clip c :effets) {
@@ -140,7 +161,7 @@ public class AudioManager {
 		if(!effetMute)
 			playEffet(JUMP);
 	}
-	
+
 	private void updateVolumeSons() {
 		if(sons[sonCourrant] == null)
 			return;
@@ -149,7 +170,7 @@ public class AudioManager {
 		float gain = (range * volume) + gainCtrl.getMinimum();
 		gainCtrl.setValue(gain);
 	}
-	
+
 	private void updateVolumeEffets() {
 		for(Clip c : effets) {
 			if(c == null)
@@ -159,16 +180,16 @@ public class AudioManager {
 			float gain = (range * volume) + gainCtrl.getMinimum();
 			gainCtrl.setValue(gain);
 		}
-		
+
 	}
-	
-	
-	
-	
-	
-	
-	
-	
-	
-	
+
+
+
+
+
+
+
+
+
+
 }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Random;
 
 import Niveaux.LevelManager;
+import audios.AudioManager;
 import entities.EnemyManager;
 import entities.Entity;
 import entities.EquipageManager;
@@ -107,14 +108,23 @@ public abstract class Mode{
     }
     
     public void setLevelCompleted(boolean b) {
+		if(b && !levelCompleted)
+			game.getAudioManager().playEffet(AudioManager.LVL_COMPLETED);
 		this.levelCompleted = b;
 		
 	}
+    //La musique s'arrête à la mort, à la défaite et à la fin d'un niveau
+    public boolean musiqueActive() {
+    	return !gameOver && !levelCompleted;
+    }
+
     public void unpauseGame() {
     	this.paused = false;
     }
     
     public void setGameOver(boolean gameOver) {
+		if(gameOver && !this.gameOver)
+			game.getAudioManager().playEffet(AudioManager.GAMEOVER);
 		this.gameOver= gameOver;
 	}
 	

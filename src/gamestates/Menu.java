@@ -121,7 +121,6 @@ public class Menu extends state implements Statemethods {
 						}
 						loginPacket.writeData(game.getJoueurSocket());
 					}
-					game.getAudioManager().setSonNiveau(game.getPlaying().getLevelManager().getLevelIndex());
 					
 				}
 				

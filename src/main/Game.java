@@ -88,7 +88,18 @@ public class Game implements Runnable {
     	}
     }
     
+    //La musique découle de l'état du jeu : aucun écran n'a à la relancer lui-même
+    private void updateMusique() {
+    	if(Gamestate.state != Gamestate.PLAYING)
+    		audioManager.suivreMusique(AudioManager.MENU_1);
+    	else if(playing.getModejeu().musiqueActive())
+    		audioManager.setSonNiveau(playing.getModejeu().getLevelManager().getLevelIndex());
+    	else
+    		audioManager.couperMusique();
+    }
+
     private void update() {
+        updateMusique();
         switch(Gamestate.state) {
 		case MENU:
 			menu.update();
