@@ -2,7 +2,7 @@
 
 ## Description
 
-A rebuilt and extended version of DROL, a classic side-scrolling platform game from the 1980s. The project adds cooperative play, competitive multiplayer over a local network, revamped graphics, and a proper game loop — all developed in Java from scratch.
+A rebuilt and extended version of DROL, a classic side-scrolling platform game from the 1980s. The project adds cooperative play, competitive multiplayer over a local network, revamped graphics, and a proper game loop, in plain Java without a game engine. Sprite, sound and tutorial credits are in CREDITS.md.
 
 ## What it brings
 

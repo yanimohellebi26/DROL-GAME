@@ -90,6 +90,12 @@ xvfb-run ant -Dtests.headless=false test
 
 La CI les exécute tous à chaque push. Les captures de cette page viennent d'une partie jouée automatiquement par [`tools/captures.sh`](tools/captures.sh).
 
-## Licence
+## Crédits et licence
 
-Code sous licence [MIT](LICENSE), avec l'accord des coauteurs. L'origine des images et des sons de `res/` n'est pas documentée : la licence ne porte que sur le code.
+- Personnages, tuiles et décors : [Pixel Frog](https://pixelfrog-assets.itch.io/), packs Treasure Hunters, Kings and Pigs et Pixel Adventure 1, sous CC0.
+- Sons et panneaux d'interface : dépôt du [tutoriel de jeu de plateforme de Kaarin Gaming](https://github.com/KaarinGaming/PlatformerTutorial), sous Unlicense.
+- Ajouts de l'équipe, absents de ce tutoriel : l'équipage à sauver, les portes d'où sortent les crabes, les deux niveaux à étages, les modes de jeu, le réseau UDP, et le codage des portes et de l'équipage dans les PNG de niveau.
+
+[`CREDITS.md`](CREDITS.md) donne la source, la licence et la preuve pour chaque fichier, et signale ceux dont l'origine reste inconnue.
+
+Le code est sous licence [MIT](LICENSE), avec l'accord des coauteurs. Cette licence ne couvre pas les images ni les sons.
