@@ -83,7 +83,8 @@ const GRANDES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'
 /** Texte en grandes lettres de bois (A-Z, 0-9), agrandi par un entier. */
 export function ecrire(g: Ctx, texte: string, x: number, y: number, k = 1, pas = 11): void {
   for (const c of texte) {
-    const i = GRANDES.indexOf(c)
+    // Le zéro du pack est barré et se lit mal : la lettre O le remplace
+    const i = GRANDES.indexOf(c === '0' ? 'O' : c)
     if (i >= 0) {
       const [sx, sy, l, h] = source('lettres', i)
       g.drawImage(planche, sx, sy, l, h, Math.round(x), Math.round(y), l * k, h * k)
@@ -93,10 +94,22 @@ export function ecrire(g: Ctx, texte: string, x: number, y: number, k = 1, pas =
 }
 
 const PETITES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890-+'
-export function ecrirePetit(g: Ctx, texte: string, x: number, y: number, couleur: string): void {
-  for (const c of texte) {
-    const i = PETITES.indexOf(c)
-    if (i >= 0) poser(g, 'petites', i, x, y, false, couleur)
-    x += 6
+const textes = new Map<string, HTMLCanvasElement>()
+/** Petit texte (5 x 6 px par lettre) cerné de sombre, gardé en mémoire. */
+export function texte(g: Ctx, mot: string, x: number, y: number, couleur: string, k: number): void {
+  const cle = `${mot}/${couleur}`
+  let c = textes.get(cle)
+  if (!c) {
+    const [t, h] = toile(mot.length * 6 + 2, 9)
+    const lettres = (dx: number, dy: number, teinte: string) => {
+      ;[...mot].forEach((l, n) => {
+        const i = PETITES.indexOf(l)
+        if (i >= 0) poser(h, 'petites', i, 1 + n * 6 + dx, 1 + dy, false, teinte)
+      })
+    }
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1]] as const) lettres(dx, dy, '#1d2530')
+    lettres(0, 0, couleur)
+    textes.set(cle, (c = t))
   }
+  g.drawImage(c, Math.round(x), Math.round(y), c.width * k, c.height * k)
 }

@@ -18,6 +18,7 @@ export interface Navire {
   hauteur: number
   bougies: { x: number; y: number }[]
   hublots: { x: number; y: number }[]
+  drapeaux: number[]
 }
 
 /** Tirage reproductible : le même niveau a toujours le même décor. */
@@ -26,7 +27,7 @@ export function des(graine: number): () => number {
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646
 }
 
-export function bordages(g: Ctx, x: number, y: number, l: number, h: number, fond: string, clair: string, joint: string, r: () => number): void {
+export function bordages(g: Ctx, x: number, y: number, l: number, h: number, fond: string, clair: string, joint: string, r: () => number, long = 34): void {
   g.fillStyle = fond
   g.fillRect(x, y, l, h)
   for (let j = 0; j < h; j += 8) {
@@ -34,7 +35,7 @@ export function bordages(g: Ctx, x: number, y: number, l: number, h: number, fon
     g.fillRect(x, y + j, l, 1)
     g.fillStyle = joint
     g.fillRect(x, y + j + 7, l, 1)
-    for (let i = Math.floor(r() * 40); i < l; i += 34 + Math.floor(r() * 30)) {
+    for (let i = Math.floor(r() * 40); i < l; i += long + Math.floor(r() * long)) {
       g.fillRect(x + i, y + j, 1, 7)
       g.fillRect(x + i + 3, y + j + 3, 1, 1)
       g.fillRect(x + i - 4, y + j + 3, 1, 1)
@@ -117,12 +118,23 @@ export function voile(g: Ctx, x: number, y: number, l: number, h: number, teinte
     for (let k = 1; k < 5; k++) if (j % 5 < 3) g.fillRect(gx + Math.round((larg * k) / 5), y + j, 1, 1)
   }
   g.fillStyle = COULEUR.trait
-  g.fillRect(x - 9, y + h, l + 32, 2)
+  g.fillRect(x - 11, y + h, l + 22, 2)
   if (crane) {
-    // Le crâne du pavillon du pack, agrandi trois fois
-    const [c, k] = toile(17, 14)
-    poser(k, 'drapeau', 0, -8, -4)
-    g.drawImage(c, 0, 0, 17, 14, x + Math.round(l / 2) - 20, y + Math.round(h / 2) - 22, 51, 42)
+    // Le crâne du pavillon du pack, décalqué au goudron et agrandi
+    const [c, k] = toile(34, 24)
+    poser(k, 'drapeau', 0, 0, 0)
+    const d = k.getImageData(0, 0, 34, 24)
+    let [x0, x1, y0, y1] = [34, 0, 24, 0]
+    for (let i = 0; i < d.data.length; i += 4) {
+      const [a, b] = [(i / 4) % 34, Math.floor(i / 136)]
+      const os = d.data[i]! > 175 && a > 5
+      if (os) [x0, x1, y0, y1] = [Math.min(x0, a), Math.max(x1, a), Math.min(y0, b), Math.max(y1, b)]
+      d.data.set(os ? [90, 66, 66, 255] : [0, 0, 0, 0], i)
+    }
+    k.putImageData(d, 0, 0)
+    const z = h > 90 ? 5 : 3
+    const [w, v] = [x1 - x0 + 1, y1 - y0 + 1]
+    g.drawImage(c, x0, y0, w, v, x + Math.round((l - w * z) / 2) + 2, y + Math.round((h - v * z) / 2), w * z, v * z)
   }
 }
 
@@ -186,7 +198,7 @@ function bastingage(g: Ctx, x0: number, x1: number, y: number): void {
   }
 }
 
-function pont(g: Ctx, carte: number[][], ligne: number): void {
+function pont(g: Ctx, carte: number[][], ligne: number, r: () => number): void {
   const large = carte[0]!.length
   for (let x = 0; x < large; x++) {
     if (!caseSolide(x, ligne, carte)) continue
@@ -195,6 +207,17 @@ function pont(g: Ctx, carte: number[][], ligne: number): void {
     const col = gauche && droite ? 1 : gauche ? 2 : 0
     morceau(g, 'tuiles', T + col * T, 5 * T, T, T, x * T, ligne * T)
   }
+  // Entre les filets dorés du pack, de longues planches de pont
+  let debut = -1
+  for (let x = 0; x <= large; x++) {
+    const plein = x < large && caseSolide(x, ligne, carte)
+    if (plein && debut < 0) debut = x
+    if (plein || debut < 0) continue
+    const x0 = debut * T + (debut ? 12 : 0)
+    const x1 = x * T - (x < large ? 12 : 0)
+    bordages(g, x0, ligne * T + 6, x1 - x0, 20, COULEUR.planche, '#cd9170', '#6b3f3f', r, 110)
+    debut = -1
+  }
 }
 
 function cloison(g: Ctx, x: number, y0: number, y1: number): void {
@@ -202,6 +225,14 @@ function cloison(g: Ctx, x: number, y0: number, y1: number): void {
     const bout = y === y0 ? 1 : y === y1 - 1 ? 3 : 2
     morceau(g, 'tuiles', 5 * T, bout * T, T, T, x * T, y * T)
   }
+  // Un poteau : le fil du bois est vertical
+  const [h0, h1] = [y0 * T + 9, y1 * T - 9]
+  for (const [i, c] of ['#cd9170', COULEUR.planche, COULEUR.planche, '#9a5f50', '#6b3f3f', '#c48566', COULEUR.planche, '#9a5f50'].entries()) {
+    g.fillStyle = c
+    g.fillRect(x * T + 4 + i * 3, h0, 3, h1 - h0)
+  }
+  g.fillStyle = COULEUR.trait
+  for (let y = h0 + 40; y < h1 - 10; y += 64) g.fillRect(x * T + 2, y, 28, 5)
 }
 
 interface Lumiere {
@@ -276,7 +307,7 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
   const H = 17 * T
   const [c, g] = toile(MARGE.gauche + L + MARGE.droite, MARGE.haut + H + MARGE.bas)
   const r = des(numero)
-  const nav: Navire = { toile: c, largeur: L, hauteur: H, bougies: [], hublots: [] }
+  const nav: Navire = { toile: c, largeur: L, hauteur: H, bougies: [], hublots: [], drapeaux: [L - 2.4 * T] }
   g.translate(MARGE.gauche, MARGE.haut)
 
   greement(g, L, numero)
@@ -289,16 +320,12 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
   bastingage(g, T, L - T, 4 * T)
 
   // Intérieurs
-  const portes = niveau.portes.map((p) => (p.x / 58) * T + 22)
   const libre = (x: number, etage: number, marge = 40) =>
     !niveau.portes.some((p) => Math.floor(p.y / 58 / 4) === etage && Math.abs((p.x / 58) * T + 22 - x) < marge)
-  void portes
   const lumieres: Lumiere[] = []
   const y0 = (e: number) => (e * 4 + 1) * T
   for (let e = 1; e < 4; e++) {
-    for (let x = 1; x < large - 1; x += 1) {
-      for (let j = 0; j < 3; j++) morceau(g, 'tuiles', 2 * T + ((x + e) % 1) * T, (8 + (j % 1)) * T, T, T, x * T, y0(e) + j * T)
-    }
+    bordages(g, T, y0(e) - T, L - 2 * T, 4 * T, '#a87f78', '#bb9087', '#74535a', r, 90)
     // Membrures : les côtes du navire rythment la coupe
     for (let x = 4 * T; x < L - T; x += 5 * T) {
       g.fillStyle = '#6b4a4c'
@@ -370,13 +397,13 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
     }
   }
   g.setTransform(1, 0, 0, 1, 0, 0)
-  for (let e = 1; e < 4; e++) eclairer(g, MARGE.gauche + T, MARGE.haut + y0(e), L - 2 * T, 3 * T, lumieres, e === 3 ? 1 : 0)
+  for (let e = 1; e < 4; e++) eclairer(g, MARGE.gauche + T, MARGE.haut + y0(e) - T, L - 2 * T, 4 * T, lumieres, e === 3 ? 1 : 0)
   g.translate(MARGE.gauche, MARGE.haut)
 
   // Ossature : tout ce qui arrête le joueur est clair, doré et cerné
   cloison(g, 0, 1, 17)
   cloison(g, large - 1, 1, 17)
-  for (const ligne of [4, 8, 12, 16]) pont(g, niveau.carte, ligne)
+  for (const ligne of [4, 8, 12, 16]) pont(g, niveau.carte, ligne, r)
   for (let x = 1; x < large - 1; x++) if (niveau.carte[14]![x] !== VIDE) cloison(g, x, 13, 16)
   // La ligne 0 est solide : c'est la grande vergue, voile ferlée
   for (let x = 0; x < L; x += 4 * T) morceau(g, 'poutres', T, 2 * T, 4 * T, T, x, 14)
@@ -390,6 +417,20 @@ export function peindreNavire(niveau: Niveau, numero: number): Navire {
       g.fillStyle = COULEUR.trait
       g.fillRect(x, 6 - v, 1, 17 + v)
     }
+  }
+  // Une porte sur la dunette ouvre dans un roufle, pas dans le vide
+  for (const p of niveau.portes) {
+    if (p.y / 58 > 4) continue
+    const x = Math.round((p.x / 58) * T + 22) - 44
+    const l = Math.min(88, L - T - x)
+    bordages(g, x, 4 * T - 66, l, 66, '#5c3f42', '#6f4d4d', COULEUR.goudron, r, 60)
+    g.fillStyle = COULEUR.trait
+    g.fillRect(x - 5, 4 * T - 73, Math.min(98, L - T - x + 5), 9)
+    g.fillStyle = COULEUR.or
+    g.fillRect(x - 4, 4 * T - 72, Math.min(96, L - T - x + 4), 3)
+    g.fillStyle = COULEUR.trait
+    g.fillRect(x, 4 * T - 66, 2, 66)
+    if (l === 88) g.fillRect(x + l - 2, 4 * T - 66, 2, 66)
   }
   // Barre et barils sur la dunette
   if (libre(3 * T, 0)) {
