@@ -42,7 +42,6 @@ Limites connues :
 
 - Le client réseau se connecte à `localhost` : le serveur doit tourner sur la même machine.
 - En coopératif, le passage au niveau suivant n'est pas géré.
-- Les effets sonores sont chargés mais pas encore déclenchés pendant la partie ; seule la musique est jouée.
 - Un troisième niveau existe à l'état de brouillon ([`docs/niveau3-brouillon.png`](docs/niveau3-brouillon.png)), sans porte ni équipage.
 
 ## Compiler
@@ -82,7 +81,7 @@ flowchart LR
 
 ## Tests
 
-15 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, et l'apparition des ennemis. L'un d'eux lance le vrai jeu et enchaîne tous les niveaux ; il a besoin d'un écran, réel ou virtuel :
+17 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, l'apparition des ennemis et les effets sonores. Deux d'entre eux lancent le vrai jeu : l'un enchaîne tous les niveaux, l'autre vérifie que chaque événement déclenche son effet, même sans carte son. Ils ont besoin d'un écran, réel ou virtuel :
 
 ```bash
 xvfb-run ant -Dtests.headless=false test
@@ -90,6 +89,13 @@ xvfb-run ant -Dtests.headless=false test
 
 La CI les exécute tous à chaque push. Les captures de cette page viennent d'une partie jouée automatiquement par [`tools/captures.sh`](tools/captures.sh).
 
-## Licence
+## Crédits et licence
 
-Code sous licence [MIT](LICENSE), avec l'accord des coauteurs. L'origine des images et des sons de `res/` n'est pas documentée : la licence ne porte que sur le code.
+- Personnages, tuiles et décors : [Pixel Frog](https://pixelfrog-assets.itch.io/), packs Treasure Hunters, Kings and Pigs et Pixel Adventure 1, sous CC0.
+- Musiques : synthétisées par [`tools/sons.py`](tools/sons.py), avec deux effets (coup reçu et sauvetage). Fond du menu : composé par [`tools/fond_menu.py`](tools/fond_menu.py) avec des éléments de Treasure Hunters.
+- Autres effets sonores et panneaux d'interface : dépôt du [tutoriel de jeu de plateforme de Kaarin Gaming](https://github.com/KaarinGaming/PlatformerTutorial), sous Unlicense.
+- Ajouts de l'équipe, absents de ce tutoriel : l'équipage à sauver, les portes d'où sortent les crabes, les deux niveaux à étages, les modes de jeu, le réseau UDP, et le codage des portes et de l'équipage dans les PNG de niveau.
+
+[`CREDITS.md`](CREDITS.md) donne la source, la licence et la preuve pour chaque fichier, et signale ceux dont l'origine reste inconnue.
+
+Le code est sous licence [MIT](LICENSE), avec l'accord des coauteurs. Cette licence ne couvre pas les images ni les sons.

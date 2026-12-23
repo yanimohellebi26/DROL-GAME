@@ -106,6 +106,7 @@
             <arg value="utils.HelpMethodsTest"/>
             <arg value="utils.LoadSaveTest"/>
             <arg value="entities.EnemyManagerTest"/>
+            <arg value="audios.EffetsSonoresTest"/>
             <arg value="modesjeu.PartieSoloTest"/>
         </java>
     </target>

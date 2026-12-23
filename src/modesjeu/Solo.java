@@ -237,6 +237,11 @@ public class Solo extends Mode implements Modemethods{
 		
 	}
 	
+	@Override
+	public boolean musiqueActive() {
+		return super.musiqueActive() && !joueur.estMort();
+	}
+
 	public void setJoueurMort(boolean mort) {
 		this.joueur.setMort(mort);
 	}

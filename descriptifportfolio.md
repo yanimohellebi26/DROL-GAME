@@ -4,10 +4,10 @@
 Java reimplementation of the 1980s DROL game with a real-time game loop and UDP multiplayer (in progress).
 
 ## Description
-A from-scratch Java reimplementation of the classic 1983 DROL platform game, featuring a custom game engine targeting 120 FPS with physics, collision detection, and sprite animation. Includes patrolling enemies, crew members to rescue, music, and an unfinished client/server multiplayer mode over UDP.
+A plain-Java reimplementation of the classic 1983 DROL platform game, featuring a custom game engine targeting 120 FPS with physics, collision detection, and sprite animation. Includes patrolling enemies, crew members to rescue, music, and an unfinished client/server multiplayer mode over UDP.
 
 ## Motivation
-Deep dive into real-time game engine development — building physics, animation, enemy AI, and networked state synchronization from scratch in pure Java without a game framework.
+Deep dive into real-time game engine development — building physics, animation, enemy AI, and networked state synchronization in pure Java without a game framework.
 
 ## Tech Stack
 - **Language**: Java
@@ -24,7 +24,7 @@ Deep dive into real-time game engine development — building physics, animation
 - Full menu system: options, pause, and game over screens
 
 ## Skills Demonstrated
-- Game engine architecture from scratch
+- Game loop and state architecture without an engine
 - Real-time physics and collision detection
 - Network programming (UDP-based multiplayer)
 - AI behavior design (state machines for enemies)

@@ -22,7 +22,7 @@ public class state {
 	}
 	public void setGameState(Gamestate etat) {
 		switch(etat) {
-		case MENU -> game.getAudioManager().playSon(AudioManager.MENU_1);
+		case MENU -> game.getAudioManager().suivreMusique(AudioManager.MENU_1);
 		case PLAYING -> game.getAudioManager().setSonNiveau(game.getPlaying().getLevelManager().getLevelIndex());
 		}
 		
