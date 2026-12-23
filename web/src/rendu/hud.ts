@@ -32,7 +32,12 @@ export class Hud {
   private vieVue = VIE_MAX
   private chefVu = FICHES.boss.pv
   private pieceVue = 0
+  private hautCanot = 26
   private t = 0
+  /** Haut du personnage le plus haut (capitaine, chef), en pixels d'interface. */
+  private sommet = Infinity
+  private voileCanot = 1
+  private voileVie = 1
 
   constructor(private readonly monde: Monde, private readonly mots: { reste: string; chef: string }) {
     this.affiche = monde.joueur.score
@@ -48,6 +53,10 @@ export class Hud {
 
   animer(dt: number): void {
     this.t += dt
+    // Sur un écran bas, un personnage peut passer derrière l'interface : elle s'efface pour le laisser voir
+    const vers = (v: number, but: number) => v + (but - v) * (1 - Math.exp(-dt / 90))
+    this.voileCanot = vers(this.voileCanot, this.sommet < this.hautCanot + 24 ? 0.28 : 1)
+    this.voileVie = vers(this.voileVie, this.sommet < 24 ? 0.55 : 1)
     for (const v of this.vols) if ((v.t += dt) >= DUREE_VOL) this.passagers.push({ genre: v.genre, t: 0 })
     this.vols = this.vols.filter((v) => v.t < DUREE_VOL)
     for (const p of this.passagers) p.t += dt
@@ -58,10 +67,13 @@ export class Hud {
     if (this.monde.boss) this.chefVu = Math.max(this.monde.boss.pv, this.chefVu - dt * 0.008)
   }
 
-  dessiner(v: Vue, cx: number, cy: number): void {
+  dessiner(v: Vue, cx: number, cy: number, sommet: number): void {
     const { g } = v
     g.clearRect(0, 0, v.L, v.H)
+    this.sommet = sommet
+    g.globalAlpha = this.voileVie
     this.vie(g)
+    g.globalAlpha = 1
     this.canot(g, v.L, cx, cy, v.f)
     this.score(g, v.L - v.bord)
     this.chef(v)
@@ -149,10 +161,12 @@ export class Hud {
     const large = total * 21 + 34
     const x = Math.round((L - large) / 2)
     // Sur un écran étroit, il passe sous la barre de vie et le score
-    const y = (L < large + 260 ? 56 : 26) + Math.round(Math.sin(this.t / 700))
+    this.hautCanot = L < large + 260 ? 56 : 26
+    const y = this.hautCanot + Math.round(Math.sin(this.t / 700))
     const bas = y + 20
     const siege = (i: number): [number, number] => [x + 24 + i * 21, y + 6]
 
+    g.globalAlpha = this.voileCanot
     for (let i = 0; i < total; i++) {
       const [sx, sy] = siege(i)
       const p = this.passagers[i]
@@ -165,9 +179,9 @@ export class Hud {
         const genre = libre?.genre ?? 'grenouille'
         for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]] as const) this.passager(g, genre, sx + dx, sy + dy, 0, '#8fb0ae')
         this.passager(g, genre, sx, sy, 0, '#1b2a36')
-        g.globalAlpha = 0.3
+        g.globalAlpha = 0.3 * this.voileCanot
         this.passager(g, genre, sx, sy, 0)
-        g.globalAlpha = 1
+        g.globalAlpha = this.voileCanot
       }
     }
     // Coque élargie : les deux bouts du sprite, et son milieu répété
@@ -199,6 +213,7 @@ export class Hud {
         if (L > 330) texte(g, this.mots.reste, x + large + 7 + String(reste).length * 11, bas - 14, COULEUR.ecume, 1)
       }
     }
+    g.globalAlpha = 1
 
     for (const v of this.vols) {
       const k2 = v.t / DUREE_VOL
