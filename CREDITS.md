@@ -1,6 +1,6 @@
 # Crédits
 
-Origine des fichiers de `res/`, vérifiée le 23 décembre 2026. La licence MIT du dépôt couvre le code et les sons produits par `tools/sons.py`. Les autres fichiers gardent la licence indiquée ici.
+Origine des fichiers de `res/` (jeu Java) et de `web/public/` (version web), vérifiée le 23 décembre 2026. La licence MIT du dépôt couvre le code et les sons produits par `tools/sons.py`. Les autres fichiers gardent la licence indiquée ici.
 
 ## Sources
 
@@ -50,6 +50,29 @@ Deux preuves sont utilisées dans les tableaux :
 | `audioRes/menu.wav`, `level1.wav`, `level2.wav`, `touche.wav`, `sauvetage.wav` | Écrits pour ce jeu et synthétisés par `tools/sons.py` | Relancer le script |
 
 Le dépôt PlatformerTutorial est sous Unlicense, mais il ne dit pas qui a enregistré les effets.
+
+## Version web
+
+Aucun fichier d'origine inconnue n'est repris ici. Les images de Pixel Frog ont été reprises directement dans les packs, pas dans `res/`.
+
+| Fichier de `web/public/` | Source | Assemblage |
+|---|---|---|
+| `atlas.png` : capitaine, effets d'épée, poussière | Treasure Hunters, Captain Clown Nose | `tools/atlas_web.py` |
+| `atlas.png` : crabes | Treasure Hunters, The Crusty Crew | idem |
+| `atlas.png` : tuiles du navire, portes, hublots, bougies, chaînes, tonneaux, bouteilles | Treasure Hunters, Pirate Ship | idem |
+| `atlas.png` : coque du canot, ancre, éclaboussures, tonneau, caisse, coffre | Treasure Hunters, Merchant Ship | idem |
+| `atlas.png` : nuages, palmier, île, reflets, barre, pavillon | Treasure Hunters, Palm Tree Island | idem |
+| `atlas.png` : canon et boulets | Treasure Hunters, Shooter Traps | idem |
+| `atlas.png` : carte | Treasure Hunters, Pirate Treasure | idem |
+| `atlas.png` : barre de vie, lettres, touches ; `ui/*.png` | Treasure Hunters, Wood and Paper UI ; les planches du panneau sont redessinées par le script | idem |
+| `atlas.png` : roi | Kings and Pigs, King Human | idem |
+| `atlas.png` : grenouille | Pixel Adventure 1, Ninja Frog | idem |
+| `icone.png`, `partage.png` | Atlas et capture du jeu | Équipe du projet |
+| `sons/*.mp3` | Fichiers de `res/audioRes/` cités plus haut | `tools/sons_web.py` |
+| `niveaux/*.png` | Copies de `res/images/nivs/` | Un test vérifie qu'elles sont identiques |
+| Police Pixelify Sans | The Pixelify Sans Project Authors, licence OFL 1.1 | Paquet `@fontsource/pixelify-sans` |
+
+La coque, les mâts, les voiles, les membrures, les longues planches, le ciel et la mer sont dessinés par le code (`web/src/rendu/`).
 
 ## Origine inconnue
 
