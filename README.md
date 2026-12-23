@@ -2,11 +2,46 @@
 
 [![CI](https://github.com/yanimohellebi26/DROL-GAME/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/DROL-GAME/actions/workflows/ci.yml)
 
-Jeu de plateforme en Java, inspiré de *Drol* (Brøderbund, 1983) et transposé chez les pirates : traversez les étages, évitez ou frappez les crabes, et sauvez tout l'équipage pour passer au niveau suivant. Le jeu est écrit en Java pur (Swing et Java 2D), sans moteur ni bibliothèque externe.
+**[Jouer dans le navigateur : drol-game.vercel.app](https://drol-game.vercel.app/)**
 
-![Partie solo : le joueur traverse le niveau, tombe d'un étage et sauve le roi](docs/captures/partie.gif)
+Jeu de plateforme inspiré de *Drol* (Brøderbund, 1983) et transposé chez les pirates : descendez les ponts d'un galion, évitez ou frappez les crabes, et ramenez tout l'équipage au canot pour passer au niveau suivant.
 
-## Jouer
+![Version web : le capitaine tombe d'un pont, repousse des crabes et sauve deux membres d'équipage](docs/captures/web-partie.gif)
+
+Le dépôt contient deux versions :
+
+- le jeu d'origine, écrit en équipe en Java pur (Swing et Java 2D), sans moteur ni bibliothèque externe ;
+- [`web/`](web/), un portage de son mode solo en TypeScript et canvas : mêmes niveaux, mêmes collisions, mêmes crabes, avec un nouvel habillage, des commandes tactiles et une interface en français et en anglais.
+
+| Titre | Niveau 1 | Niveau 2 |
+|---|---|---|
+| ![Écran titre : le galion entier de profil](docs/captures/web-titre.png) | ![Combat dans la batterie du premier galion](docs/captures/web-niveau1.png) | ![La cale inondée du second galion, de nuit](docs/captures/web-niveau2.png) |
+
+## Version web
+
+| Clavier | Écran tactile | Action |
+|---|---|---|
+| `←` `→` | Flèches | Se déplacer |
+| `Espace` ou `↑` | Flèche vers le haut | Sauter |
+| `X` ou `Entrée` | Sabre | Attaquer |
+| `Échap` | Bouton pause | Mettre en pause |
+
+La simulation avance par pas fixes de 5 ms, séparés de l'affichage. Elle reprend les règles du jeu Java et note ses écarts en tête de [`web/src/sim/monde.ts`](web/src/sim/monde.ts) ; par exemple, un crabe déjà vaincu ne rapporte plus de points.
+
+```bash
+cd web
+npm ci
+npm run dev     # jeu en local
+npm test        # collisions, lecture des niveaux et règles
+npm run build
+npm run e2e     # finit les deux niveaux au clavier dans un vrai navigateur
+```
+
+Le test `e2e` télécharge le jeu, joue du titre à l'écran de victoire et vérifie que la page charge moins de 5 Mo (0,95 Mo mesurés le 23 décembre 2026).
+
+## Version Java
+
+![Partie solo en Java : le joueur traverse le niveau, tombe d'un étage et sauve le roi](docs/captures/partie.gif)
 
 Il faut Java 17 ou plus récent et un écran d'au moins 1740 × 986 pixels.
 
@@ -34,7 +69,7 @@ Un crabe touché rapporte 10 points, un membre d'équipage sauvé 15. Chaque att
 
 | Mode | État |
 |---|---|
-| Solo | Jouable, 2 niveaux |
+| Solo | Jouable, 2 niveaux, en Java et dans le navigateur |
 | Coopératif en réseau | En cours, non jouable de bout en bout |
 | Combat | Bouton présent dans les options, mode non implémenté |
 
@@ -44,7 +79,7 @@ Limites connues :
 - En coopératif, le passage au niveau suivant n'est pas géré.
 - Un troisième niveau existe à l'état de brouillon ([`docs/niveau3-brouillon.png`](docs/niveau3-brouillon.png)), sans porte ni équipage.
 
-## Compiler
+## Compiler la version Java
 
 Avec un JDK 17 ou plus récent et [Ant](https://ant.apache.org/) :
 
@@ -60,7 +95,7 @@ Le dossier s'ouvre aussi comme projet NetBeans. Sans JDK, Docker suffit :
 docker build --target jar --output dist .
 ```
 
-## Architecture
+## Architecture de la version Java
 
 ```mermaid
 flowchart LR
@@ -81,17 +116,18 @@ flowchart LR
 
 ## Tests
 
-17 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, l'apparition des ennemis et les effets sonores. Deux d'entre eux lancent le vrai jeu : l'un enchaîne tous les niveaux, l'autre vérifie que chaque événement déclenche son effet, même sans carte son. Ils ont besoin d'un écran, réel ou virtuel :
+La version web a 19 tests unitaires et le test `e2e` décrit plus haut. Côté Java, 17 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, l'apparition des ennemis et les effets sonores. Deux d'entre eux lancent le vrai jeu : l'un enchaîne tous les niveaux, l'autre vérifie que chaque événement déclenche son effet, même sans carte son. Ils ont besoin d'un écran, réel ou virtuel :
 
 ```bash
 xvfb-run ant -Dtests.headless=false test
 ```
 
-La CI les exécute tous à chaque push. Les captures de cette page viennent d'une partie jouée automatiquement par [`tools/captures.sh`](tools/captures.sh).
+La CI les exécute tous à chaque push. Les captures de la version Java viennent d'une partie jouée automatiquement par [`tools/captures.sh`](tools/captures.sh).
 
 ## Crédits et licence
 
-- Personnages, tuiles et décors : [Pixel Frog](https://pixelfrog-assets.itch.io/), packs Treasure Hunters, Kings and Pigs et Pixel Adventure 1, sous CC0.
+- Personnages, tuiles et décors : [Pixel Frog](https://pixelfrog-assets.itch.io/), packs Treasure Hunters, Kings and Pigs et Pixel Adventure 1, sous CC0. La coque, les voiles, le ciel et la mer de la version web sont dessinés par son code.
+- Police de la version web : Pixelify Sans, sous OFL.
 - Musiques : synthétisées par [`tools/sons.py`](tools/sons.py), avec deux effets (coup reçu et sauvetage). Fond du menu : composé par [`tools/fond_menu.py`](tools/fond_menu.py) avec des éléments de Treasure Hunters.
 - Autres effets sonores et panneaux d'interface : dépôt du [tutoriel de jeu de plateforme de Kaarin Gaming](https://github.com/KaarinGaming/PlatformerTutorial), sous Unlicense.
 - Ajouts de l'équipe, absents de ce tutoriel : l'équipage à sauver, les portes d'où sortent les crabes, les deux niveaux à étages, les modes de jeu, le réseau UDP, et le codage des portes et de l'équipage dans les PNG de niveau.

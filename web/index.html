@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>DROL, un galion à reprendre aux crabes</title>
+    <meta name="description" content="Jeu de plateforme en pixel art : descends les quatre ponts d'un galion vu en coupe, repousse les crabes et ramène l'équipage au canot." />
+    <meta name="theme-color" content="#1f4d5c" />
+    <meta property="og:title" content="DROL" />
+    <meta property="og:description" content="Descends les quatre ponts d'un galion, repousse les crabes et ramène l'équipage au canot." />
+    <meta property="og:image" content="https://drol-game.vercel.app/partage.png" />
+    <meta property="og:url" content="https://drol-game.vercel.app/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="icone.png" type="image/png" />
+    <link rel="preload" href="atlas.png" as="image" />
+  </head>
+  <body>
+    <canvas id="jeu" role="img"></canvas>
+    <main id="ecran"></main>
+    <div id="tactile" hidden></div>
+    <button id="pause" type="button" hidden></button>
+    <p id="consigne" class="papier" hidden></p>
+    <p id="annonce" class="invisible" aria-live="polite"></p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
