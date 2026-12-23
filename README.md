@@ -89,3 +89,7 @@ xvfb-run ant -Dtests.headless=false test
 ```
 
 La CI les exécute tous à chaque push. Les captures de cette page viennent d'une partie jouée automatiquement par [`tools/captures.sh`](tools/captures.sh).
+
+## Licence
+
+Code sous licence [MIT](LICENSE), avec l'accord des coauteurs. L'origine des images et des sons de `res/` n'est pas documentée : la licence ne porte que sur le code.
