@@ -12,6 +12,10 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        galions: ["1,2", "3,4", "5,6"]
     defaults:
       run:
         working-directory: web
@@ -26,8 +30,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - name: Finir les deux niveaux dans un navigateur, au clavier
-        run: npm run e2e
+      - name: Finir les galions ${{ matrix.galions }} dans un navigateur, au clavier
+        run: npm run e2e -- --galions ${{ matrix.galions }}
 
   build:
     runs-on: ubuntu-latest

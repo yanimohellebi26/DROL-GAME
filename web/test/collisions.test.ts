@@ -1,9 +1,8 @@
-// Mêmes cas que test/utils/HelpMethodsTest.java et LoadSaveTest.java.
+// Mêmes cas que test/utils/HelpMethodsTest.java.
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   auSol, CASE, CASES_EN_HAUTEUR, CASES_EN_LARGEUR, peutAller, VIDE, vueDegagee, xContreMur, ySousPlafondOuSurSol, type Carte,
 } from '../src/sim/collisions'
-import { chargerNiveau, NIVEAUX, octets } from './niveaux'
 
 const boite = (x: number, y: number) => ({ x, y, l: 40, h: 50 })
 
@@ -43,19 +42,5 @@ describe('collisions, sur une carte vide avec un sol en ligne 5 et un mur en col
     const crabe = boite(2 * CASE, 4 * CASE)
     expect(vueDegagee(carte, crabe, boite(6 * CASE, 4 * CASE), 4)).toBe(true)
     expect(vueDegagee(carte, crabe, boite(12 * CASE, 4 * CASE), 4)).toBe(false)
-  })
-})
-
-describe.each(NIVEAUX)('niveau %i', (n) => {
-  it('est le fichier du jeu Java, octet pour octet', () => {
-    expect(octets(`../public/niveaux/${n}.png`).equals(octets(`../../res/images/nivs/${n}.png`))).toBe(true)
-  })
-
-  it('est jouable : assez grand, avec des portes et du monde à sauver', () => {
-    const niveau = chargerNiveau(n)
-    expect(niveau.carte.length).toBeGreaterThanOrEqual(CASES_EN_HAUTEUR)
-    expect(niveau.carte[0]!.length).toBeGreaterThanOrEqual(CASES_EN_LARGEUR)
-    expect(niveau.portes.length).toBeGreaterThan(0)
-    expect(niveau.rois.length + niveau.grenouilles.length).toBeGreaterThan(0)
   })
 })

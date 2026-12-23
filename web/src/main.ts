@@ -4,16 +4,15 @@ import '@fontsource/pixelify-sans/600.css'
 import '@fontsource/pixelify-sans/700.css'
 import './style.css'
 import { chargerAtlas, ecrire, poser, toile, type Ctx } from './rendu/atlas'
-import { EAU_CALE } from './rendu/navire'
-import { ANNONCE, ART, Scene } from './rendu/scene'
+import { ART, Scene } from './rendu/scene'
 import { OUVERTURE, Titre } from './rendu/titre'
-import { lireNiveau, type Niveau } from './sim/collisions'
-import { MAJ_PAR_SECONDE, Monde, type Evenement } from './sim/monde'
+import { CASE } from './sim/collisions'
+import { ANNONCE_PORTE, MAJ_PAR_SECONDE, Monde, type Evenement } from './sim/monde'
+import { NIVEAUX, type Aide } from './sim/niveaux'
 import { Son } from './son'
-import { TEXTES, type Langue } from './textes'
+import { TEXTES, type Langue, type Manette } from './textes'
 
 const PAS = 1000 / MAJ_PAR_SECONDE
-const NIVEAUX = 2
 type Etat = 'titre' | 'ouverture' | 'jeu' | 'pause' | 'niveauFini' | 'victoire' | 'defaite'
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
@@ -43,7 +42,32 @@ try {
 } catch {
   // Stockage refusé ou illisible : on garde les valeurs par défaut
 }
-const options = { secousses: true, calme: false, reste: '' }
+
+// --- Progression, gardée de la même façon ------------------------------------------------------
+
+interface Record1 {
+  temps: number
+  butin: number
+  total: number
+}
+const progres: { atteint: number; records: Record<number, Record1> } = { atteint: 1, records: {} }
+try {
+  Object.assign(progres, JSON.parse(localStorage.getItem('drol-progres') ?? '{}'))
+} catch {
+  // Sans sauvegarde lisible, la partie commence au premier galion
+}
+progres.atteint = Math.max(1, Math.min(NIVEAUX.length, Math.floor(Number(progres.atteint)) || 1))
+if (typeof progres.records !== 'object' || !progres.records) progres.records = {}
+function sauver(): void {
+  try {
+    localStorage.setItem('drol-progres', JSON.stringify(progres))
+  } catch {
+    // Sans stockage, la progression dure le temps de la page
+  }
+}
+const duree = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+const options = { secousses: true, calme: false, reste: '', chef: '' }
 const son = new Son()
 let T = TEXTES[reglages.langue]
 
@@ -56,8 +80,9 @@ function appliquer(): void {
   options.secousses = reglages.secousses
   options.calme = calme.matches
   options.reste = T.reste
+  options.chef = T.chef
   son.regler(reglages.musique / 100, reglages.effets / 100)
-  for (const b of tactile.querySelectorAll('button')) b.setAttribute('aria-label', T[b.dataset.action as Action])
+  for (const b of tactile.querySelectorAll('button')) b.setAttribute('aria-label', T[b.dataset.action === 'haut' ? 'sauter' : (b.dataset.action as Exclude<Action, 'haut'>)])
   try {
     localStorage.setItem('drol', JSON.stringify(reglages))
   } catch {
@@ -68,7 +93,6 @@ function appliquer(): void {
 // --- État de la partie -------------------------------------------------------------------------
 
 let etat: Etat = 'titre'
-let niveaux: Niveau[] = []
 let titre: Titre
 let scene: Scene | null = null
 let monde: Monde | null = null
@@ -76,7 +100,11 @@ let numero = 1
 let scoreEntree = 0
 let finDepuis = 0
 let porteSonnee = false
-let consigneVue = false
+let nouveauRecord = false
+let mains: Manette = auDoigt.matches ? 'doigt' : 'clavier'
+/** Consignes déjà lues, une fois pour toutes. */
+const lues = new Set<Aide>()
+let finConsigne = 0
 
 function aller(e: Etat): void {
   etat = e
@@ -93,30 +121,56 @@ function aller(e: Etat): void {
 function lancer(n: number, score: number): void {
   numero = n
   scoreEntree = score
-  monde = new Monde(niveaux[n - 1]!, score)
-  scene = new Scene(monde, niveaux[n - 1]!, n, options)
+  const niveau = NIVEAUX[n - 1]!()
+  monde = new Monde(niveau, score)
+  scene = new Scene(monde, niveau, n, options)
   finDepuis = 0
   porteSonnee = false
-  void son.jouerPiste(n === 1 ? 'level1' : 'level2')
-  annonce.textContent = T.sauves(monde.aSauver)
+  nouveauRecord = false
+  consigne.hidden = true
+  finConsigne = 0
+  void son.jouerPiste(n % 2 ? 'level1' : 'level2')
+  annonce.textContent = `${T.navires[n - 1]![0]}. ${T.sauves(monde.aSauver)}`
   aller('jeu')
-  if (n === 1 && !consigneVue) {
-    consigneVue = true
-    consigne.textContent = auDoigt.matches ? T.aideTactile : `${T.aideClavier} ${T.aideTactile}`
+}
+
+/** Repart du dernier fanal allumé, avec l'équipage déjà sauvé. */
+function reprendre(): void {
+  monde!.reprendre()
+  finDepuis = 0
+  void son.jouerPiste(numero % 2 ? 'level1' : 'level2')
+  aller('jeu')
+}
+
+/** Affiche une consigne quand le capitaine arrive à l'endroit où elle sert. */
+function conseiller(m: Monde): void {
+  if (finConsigne && performance.now() > finConsigne) {
+    consigne.hidden = true
+    finConsigne = 0
+  }
+  const j = m.joueur
+  const c = (j.x + j.l / 2) / CASE
+  const e = Math.floor((j.y + j.h - 2) / CASE / 4)
+  for (const a of m.niveau.aides) {
+    if (lues.has(a.cle) || Math.floor(a.y / CASE / 4) !== e || Math.abs(a.x / CASE + 0.5 - c) > 2.5) continue
+    lues.add(a.cle)
+    consigne.textContent = T.aides[a.cle](T.gestes[mains])
     consigne.hidden = false
-    setTimeout(() => (consigne.hidden = true), 7000)
+    finConsigne = performance.now() + 5200
+    return
   }
 }
 
 function jouer(): void {
   son.reveiller()
-  if (calme.matches) return lancer(1, 0)
+  if (calme.matches || progres.atteint > 1) return lancer(progres.atteint, 0)
   titre.ouvert = 0
   son.planches()
   aller('ouverture')
 }
 
 function auTitre(): void {
+  canvas.style.transform = ''
   scene = monde = null
   titre.ouvert = -1
   void son.jouerPiste('menu')
@@ -126,19 +180,48 @@ function auTitre(): void {
 function sonner(e: Evenement): void {
   switch (e.type) {
     case 'saut': return void son.jouer('jump', 0.7)
-    case 'atterrissage': return son.atterrir(e.y * ART > EAU_CALE)
-    case 'attaque': return void son.jouer((['attack1', 'attack2', 'attack3'] as const)[Math.floor(Math.random() * 3)]!)
-    case 'crabeVaincu': return son.choc()
-    case 'crabeAttaque': return son.pas()
+    case 'atterrissage': return son.atterrir(scene!.mouille(e.y * ART))
+    case 'coup': return void son.jouer(({ un: 'attack1', deux: 'attack2', trois: 'attack3', air: 'attack2', charge: 'attack3', plongeon: 'attack1' } as const)[e.coup!])
+    case 'touche': case 'vaincu': case 'rebond': return son.choc()
+    case 'pare': return son.parade()
+    case 'esquive': return son.esquive()
+    case 'annonce': return son.alerte()
+    case 'tir': return e.espece === 'canon' ? son.canon() : son.tir()
+    case 'impact': return son.pas()
+    case 'meche': return son.meche()
+    case 'explosion': return son.explosion()
+    case 'piece': return son.piece()
+    case 'coffre': return son.coffre()
+    case 'potion': case 'chargePrete': return son.bienfait()
+    case 'fanal': return son.bienfait(330)
+    case 'gite': return son.grincer()
+    case 'eau': case 'noyade': case 'remontee': return son.vagues()
+    case 'boss': return son.chef()
     case 'blesse': return void son.jouer('touche')
     case 'mort': return void son.jouer('die')
     case 'defaite': return void son.jouer('gameover')
     case 'sauvetage':
       annonce.textContent = T.sauves(monde!.aSauver)
       return void son.jouer('sauvetage')
-    case 'finNiveau': return void son.jouer('lvlcompleted')
+    case 'finNiveau': return noter()
     case 'apparition': return son.pas()
   }
+}
+
+/** Galion fini : ouvre le suivant et garde le meilleur temps. */
+function noter(): void {
+  void son.jouer('lvlcompleted')
+  const m = monde!
+  const temps = m.maj / MAJ_PAR_SECONDE
+  const ancien = progres.records[numero]
+  nouveauRecord = !!ancien && temps < ancien.temps
+  progres.records[numero] = {
+    temps: ancien ? Math.min(ancien.temps, temps) : temps,
+    butin: Math.max(ancien?.butin ?? 0, m.butin),
+    total: m.butinTotal,
+  }
+  progres.atteint = Math.max(progres.atteint, Math.min(NIVEAUX.length, numero + 1))
+  sauver()
 }
 
 // --- Menus ------------------------------------------------------------------------------------
@@ -206,6 +289,40 @@ function menuCredits(): void {
   )
 }
 
+function menuGalions(): void {
+  montrer(
+    el('section', { class: 'panneau galions' },
+      el('h2', {}, T.galions),
+      el('ol', {}, ...NIVEAUX.map((_, i) => {
+        const [nom, idee] = T.navires[i]!
+        const r = progres.records[i + 1]
+        const ouvert = i < progres.atteint
+        const b = bouton('', () => lancer(i + 1, 0))
+        b.append(el('strong', {}, nom), el('span', {}, ouvert ? idee : T.ferme), el('small', {}, r ? T.record(duree(r.temps), `${r.butin}/${r.total}`) : ''))
+        b.disabled = !ouvert
+        return el('li', {}, b)
+      })),
+      el('div', { class: 'actions' }, bouton(T.retour, menu)),
+    ),
+  )
+}
+
+/** Bilan d'un galion : temps, équipage, butin, défaites et score. */
+function bilan(): HTMLElement {
+  const m = monde!
+  const t = m.maj / MAJ_PAR_SECONDE
+  const lignes: [string, string][] = [
+    [T.temps, duree(t)],
+    [T.equipage, `${m.equipage.length - m.aSauver}/${m.equipage.length}`],
+    [T.butin, `${m.butin}/${m.butinTotal}`],
+    [T.chutes, String(m.chutes)],
+    [T.score, String(m.joueur.score)],
+  ]
+  const r = progres.records[numero]
+  if (r) lignes.push([nouveauRecord ? T.nouveau : T.meilleur, duree(r.temps)])
+  return el('dl', { class: 'bilan' }, ...lignes.map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b))))
+}
+
 function enseigne(): HTMLHeadingElement {
   const [c, k] = toile(46, 12)
   ecrire(k, 'DROL', 1, 0, 1, 11)
@@ -215,7 +332,6 @@ function enseigne(): HTMLHeadingElement {
 }
 
 function menu(): void {
-  const total = () => el('p', { class: 'total' }, `${T.score} ${monde!.joueur.score}`)
   const panneau = (h: string, p: string, ...reste: Enfant[]) => montrer(el('section', { class: 'panneau' }, el('h2', {}, h), ...(p ? [el('p', {}, p)] : []), ...reste))
   switch (etat) {
     case 'titre':
@@ -224,7 +340,8 @@ function menu(): void {
           enseigne(),
           el('p', { class: 'accroche' }, T.accroche),
           el('nav', {},
-            bouton(T.jouer, jouer, 'principal'),
+            bouton(progres.atteint > 1 ? T.continuer(T.navires[progres.atteint - 1]![0]) : T.jouer, jouer, progres.atteint > 1 ? 'principal long' : 'principal'),
+            ...(progres.atteint > 1 ? [bouton(T.galions, menuGalions, 'large')] : []),
             bouton(T.reglages, () => menuReglages(menu)),
             bouton(T.credits, menuCredits),
             bouton(T.langue, () => {
@@ -236,18 +353,23 @@ function menu(): void {
         ),
       )
     case 'pause':
-      return panneau(T.pause, '', el('div', { class: 'actions' },
+      return panneau(T.pause, auDoigt.matches ? '' : T.commandes, el('div', { class: 'actions' },
         bouton(T.reprendre, () => aller('jeu')),
         bouton(T.recommencer, () => lancer(numero, scoreEntree)),
         bouton(T.reglages, () => menuReglages(menu)),
         bouton(T.quitter, auTitre),
       ))
     case 'niveauFini':
-      return panneau(T.niveauFini, T.niveauFiniTexte, total(), el('div', { class: 'actions' }, bouton(T.suivant, () => lancer(numero + 1, monde!.joueur.score))))
+      return panneau(T.fini(T.navires[numero - 1]![0]), '', bilan(), el('div', { class: 'actions' },
+        bouton(T.suivant(T.navires[numero]![0]), () => lancer(numero + 1, monde!.joueur.score)),
+        bouton(T.rejouer, () => lancer(numero, scoreEntree)),
+        bouton(T.quitter, auTitre),
+      ))
     case 'victoire':
-      return panneau(T.victoire, T.victoireTexte, total(), el('div', { class: 'actions' }, bouton(T.rejouer, () => lancer(1, 0)), bouton(T.quitter, auTitre)))
+      return panneau(T.victoire, T.victoireTexte, bilan(), el('div', { class: 'actions' }, bouton(T.galions, menuGalions), bouton(T.quitter, auTitre)))
     case 'defaite':
-      return panneau(T.defaite, T.defaiteTexte(monde!.aSauver), total(), el('div', { class: 'actions' }, bouton(T.reessayer, () => lancer(numero, scoreEntree)), bouton(T.quitter, auTitre)))
+      return panneau(T.defaite, T.defaiteTexte(monde!.aSauver), el('div', { class: 'actions' },
+        bouton(T.reessayer, reprendre), bouton(T.recommencer, () => lancer(numero, scoreEntree)), bouton(T.quitter, auTitre)))
     default:
       ecran.replaceChildren()
   }
@@ -255,20 +377,26 @@ function menu(): void {
 
 // --- Commandes : clavier et doigts --------------------------------------------------------------
 
-type Action = 'gauche' | 'droite' | 'sauter' | 'frapper'
+type Action = 'gauche' | 'droite' | 'haut' | 'bas' | 'sauter' | 'frapper' | 'esquiver'
 const TOUCHES: Record<string, Action> = {
-  ArrowLeft: 'gauche', KeyA: 'gauche', ArrowRight: 'droite', KeyD: 'droite',
-  ArrowUp: 'sauter', Space: 'sauter', KeyW: 'sauter', KeyX: 'frapper', KeyJ: 'frapper', Enter: 'frapper',
+  ArrowLeft: 'gauche', KeyA: 'gauche', ArrowRight: 'droite', KeyD: 'droite', ArrowDown: 'bas', KeyS: 'bas',
+  ArrowUp: 'haut', KeyW: 'haut', Space: 'sauter', KeyX: 'frapper', KeyJ: 'frapper', Enter: 'frapper',
+  KeyC: 'esquiver', KeyK: 'esquiver', ShiftLeft: 'esquiver', ShiftRight: 'esquiver',
 }
 const tenues = new Map<string, Action>()
 
 function commander(): void {
   if (!monde) return
   const t = new Set(tenues.values())
-  monde.commandes = { gauche: t.has('gauche'), droite: t.has('droite'), saut: t.has('sauter') }
+  monde.commandes = { gauche: t.has('gauche'), droite: t.has('droite'), haut: t.has('haut'), bas: t.has('bas'), saut: t.has('sauter'), frappe: t.has('frapper') }
 }
 function appuyer(source: string, a: Action): void {
-  if (a === 'frapper' && !tenues.has(source)) monde?.frapper()
+  if (monde && tenues.get(source) !== a) {
+    if (a === 'frapper') monde.frapper()
+    else if (a === 'esquiver') monde.esquiver()
+    else if (a === 'sauter') monde.sauter()
+    else if (a === 'haut') monde.monter()
+  }
   tenues.set(source, a)
   commander()
 }
@@ -293,20 +421,60 @@ addEventListener('keydown', (e) => {
   if (etat === 'jeu') {
     const a = TOUCHES[e.code]
     if (!a) return
+    mains = 'clavier'
     e.preventDefault()
     son.reveiller()
     if (!e.repeat) appuyer(e.code, a)
     return
   }
   // Dans un menu, haut et bas passent d'un choix à l'autre
-  if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
-    const choix = [...ecran.querySelectorAll<HTMLElement>('button, input, a')]
-    if (!choix.length) return
-    e.preventDefault()
-    const i = choix.indexOf(document.activeElement as HTMLElement)
-    choix[(i + (e.code === 'ArrowDown' ? 1 : -1) + choix.length) % choix.length]!.focus()
-  }
+  if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && parcourir(e.code === 'ArrowDown' ? 1 : -1)) e.preventDefault()
 })
+function parcourir(pas: number): boolean {
+  const choix = [...ecran.querySelectorAll<HTMLElement>('button:not(:disabled), input, a')]
+  if (!choix.length) return false
+  const i = choix.indexOf(document.activeElement as HTMLElement)
+  choix[(i + pas + choix.length) % choix.length]!.focus()
+  return true
+}
+
+/** Manette, disposition standard : croix ou stick, A saute, X frappe, B et gâchettes esquivent, Start met en pause. */
+let boutonsAvant = new Set<string>()
+function lireManette(): void {
+  const m = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard')
+  const b = new Set<string>()
+  if (m) {
+    const tenu = (...n: number[]) => n.some((i) => m.buttons[i]?.pressed)
+    const [x = 0, y = 0] = m.axes
+    if (tenu(14) || x < -0.4) b.add('gauche')
+    if (tenu(15) || x > 0.4) b.add('droite')
+    if (tenu(12) || y < -0.6) b.add('haut')
+    if (tenu(13) || y > 0.6) b.add('bas')
+    if (tenu(0)) b.add('sauter')
+    if (tenu(2, 3)) b.add('frapper')
+    if (tenu(1, 5, 7)) b.add('esquiver')
+    if (tenu(9)) b.add('start')
+  }
+  const neuf = (n: string) => b.has(n) && !boutonsAvant.has(n)
+  if (b.size) son.reveiller()
+  if (neuf('start') && (etat === 'jeu' || etat === 'pause')) aller(etat === 'jeu' ? 'pause' : 'jeu')
+  else if (etat === 'jeu') {
+    for (const a of ['gauche', 'droite', 'haut', 'bas', 'sauter', 'frapper', 'esquiver'] as const) {
+      const source = `manette/${a}`
+      if (neuf(a)) {
+        mains = 'manette'
+        // Le stick poussé vers le haut prend l'échelle ; seul A fait sauter
+        if (a === 'haut') {
+          tenues.set(source, a)
+          commander()
+        } else appuyer(source, a)
+      } else if (!b.has(a) && tenues.has(source)) relacher(source)
+    }
+  } else if (neuf('bas') || neuf('droite')) parcourir(1)
+  else if (neuf('haut') || neuf('gauche')) parcourir(-1)
+  else if (neuf('sauter')) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#ecran button, #ecran a')?.click()
+  boutonsAvant = b
+}
 addEventListener('keyup', (e) => relacher(e.code))
 const interrompre = () => etat === 'jeu' && aller('pause')
 addEventListener('blur', interrompre)
@@ -333,7 +501,19 @@ function pinceau(action: Action): HTMLCanvasElement {
     k.fillRect(12, 17, 2, 4)
     k.fillStyle = '#b0735a'
     k.fillRect(7, 18, 3, 3)
-  } else poser(k, 'touches', { gauche: 2, droite: 3, sauter: 1 }[action], 0, 0)
+  } else if (action === 'esquiver') {
+    // Même touche, avec une botte et sa trace de vitesse
+    poser(k, 'touches', 4, 0, 0)
+    k.fillStyle = '#93a0a7'
+    k.fillRect(6, 5, 16, 16)
+    k.fillStyle = '#33323d'
+    for (const [x, y, l, h] of [[12, 5, 8, 10], [11, 12, 13, 8], [5, 8, 5, 2], [4, 13, 5, 2], [6, 18, 3, 2]] as const) k.fillRect(x, y, l, h)
+    k.fillStyle = '#b0735a'
+    k.fillRect(13, 6, 6, 9)
+    k.fillRect(12, 13, 11, 4)
+    k.fillStyle = '#eaf2e3'
+    k.fillRect(12, 17, 11, 2)
+  } else poser(k, 'touches', { gauche: 2, droite: 3, haut: 1, sauter: 1, bas: 0 }[action], 0, 0)
   return c
 }
 
@@ -344,7 +524,8 @@ function poserTactile(): void {
       b.addEventListener('contextmenu', (e) => e.preventDefault())
       return b
     }))
-  tactile.append(groupe('gauche', 'droite'), groupe('frapper', 'sauter'))
+  // Au doigt, la flèche du haut sert à la fois à sauter et à prendre une échelle
+  tactile.append(groupe('gauche', 'bas', 'droite'), groupe('esquiver', 'frapper', 'haut'))
   // Un doigt peut glisser d'un bouton à l'autre sans se lever
   const suivre = (e: PointerEvent) => {
     const id = `doigt${e.pointerId}`
@@ -358,6 +539,7 @@ function poserTactile(): void {
     tactile.querySelectorAll<HTMLElement>('button').forEach((x) => x.classList.toggle('enfonce', actives.has(x.dataset.action as Action)))
   }
   tactile.addEventListener('pointerdown', (e) => {
+    mains = 'doigt'
     son.reveiller()
     ;(e.target as Element).releasePointerCapture?.(e.pointerId)
     suivre(e)
@@ -409,6 +591,7 @@ function image(t: number): void {
   requestAnimationFrame(image)
   const dt = Math.min(100, t - avant)
   avant = t
+  lireManette()
   if (etat === 'titre' || etat === 'ouverture') {
     titre.animer(dt)
     titre.dessiner(g, L, H, calme.matches, kJeu / kTitre)
@@ -433,7 +616,7 @@ function image(t: number): void {
         s.recevoir(e)
         sonner(e)
       }
-      if (m.avantVague > ANNONCE) porteSonnee = false
+      if (m.avantVague > ANNONCE_PORTE || !m.portes.length) porteSonnee = false
       else if (!porteSonnee) {
         porteSonnee = true
         son.porte()
@@ -441,32 +624,29 @@ function image(t: number): void {
       if (m.issue !== 'enCours') break
     }
     if (s.arret > 0) reste = Math.min(reste, PAS)
+    conseiller(m)
     s.animer(dt)
     s.cadrer(L, H, dt, Math.min(1, reste / PAS))
     if (m.issue !== 'enCours') {
       // Le dernier sauvé a le temps d'arriver au canot
       finDepuis += dt
       reste = 0
-      if (finDepuis > (m.issue === 'gagne' ? 1700 : 500)) aller(m.issue === 'perdu' ? 'defaite' : numero < NIVEAUX ? 'niveauFini' : 'victoire')
+      if (finDepuis > (m.issue === 'gagne' ? (numero === NIVEAUX.length ? 2600 : 1700) : 500)) aller(m.issue === 'perdu' ? 'defaite' : numero < NIVEAUX.length ? 'niveauFini' : 'victoire')
     }
   } else s.cadrer(L, H, 0)
   s.dessiner(g, L, H, m.issue === 'enCours' ? Math.min(1, reste / PAS) : 1, {
     g: gHud, L: toileHud.width, H: toileHud.height, f: kJeu / kHud, bord: Math.ceil((66 * (devicePixelRatio || 1)) / kHud),
+    bas: tactile.hidden ? 0 : Math.ceil((92 * (devicePixelRatio || 1)) / kHud),
   })
-}
-
-async function charger(n: number): Promise<Niveau> {
-  const i = new Image()
-  i.src = `niveaux/${n}.png`
-  await i.decode()
-  const [c, k] = toile(i.width, i.height)
-  k.drawImage(i, 0, 0)
-  return lireNiveau(k.getImageData(0, 0, c.width, c.height).data, c.width, c.height)
+  // Le pont penche pour de bon, l'interface reste droite
+  const angle = options.calme ? 0 : Math.round(s.penche * 24) / 16
+  const pose = angle ? `rotate(${angle}deg) scale(1.05)` : ''
+  if (canvas.style.transform !== pose) canvas.style.transform = pose
 }
 
 async function demarrer(): Promise<void> {
-  ;[, ...niveaux] = (await Promise.all([chargerAtlas(), charger(1), charger(2)])) as [void, Niveau, Niveau]
-  titre = new Titre(niveaux[0]!)
+  await chargerAtlas()
+  titre = new Titre(NIVEAUX[0]!())
   poserTactile()
   appliquer()
   addEventListener('resize', dimensionner)

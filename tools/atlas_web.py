@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble les images de la version web à partir des packs CC0 de Pixel Frog.
 
-    python3 tools/atlas_web.py "<Treasure Hunters>" "<Kings and Pigs>" "<Pixel Adventure 1>"
+    python3 tools/atlas_web.py "<Treasure Hunters>" "<Kings and Pigs>" "<Pixel Adventure 1>" "<Pirate Bomb>"
 
 Écrit web/public/atlas.png, web/src/rendu/atlas.json (nom -> [x, y, largeur, hauteur, images])
 et web/public/ui/*.png (cadres découpés en neuf). Aucun pixel n'est modifié. Dépendance : Pillow.
@@ -13,11 +13,14 @@ from pathlib import Path
 
 from PIL import Image
 
-TH, KP, PA = (Path(p) for p in sys.argv[1:4])
+TH, KP, PA, PB = (Path(p) for p in sys.argv[1:5])
 WEB = Path(__file__).resolve().parent.parent / "web"
 CAP = TH / "Captain Clown Nose/Sprites/Captain Clown Nose"
 EPEE, SANS, FX = CAP / "Captain Clown Nose with Sword", CAP / "Captain Clown Nose without Sword", CAP / "Sword Effects"
 CRABE = TH / "The Crusty Crew/Sprites/Crabby"
+DENT, ETOILE = TH / "The Crusty Crew/Sprites/Fierce Tooth", TH / "The Crusty Crew/Sprites/Pink Star"
+PIEGES, BUTIN = TH / "Shooter Traps/Sprites", TH / "Pirate Treasure/Sprites"
+CHEF, BOMBE = PB / "Sprites/5-Enemy-Captain", PB / "Sprites/7-Objects/1-BOMB"
 NAV, DECO = TH / "Merchant Ship/Sprites", TH / "Pirate Ship/Sprites/Decorations"
 ILE, UI = TH / "Palm Tree Island/Sprites", TH / "Wood and Paper UI/Sprites"
 
@@ -51,6 +54,19 @@ def roi(nom):
 
 def grenouille(nom):
     return bande(PA / f"Free/Main Characters/Ninja Frog/{nom} (32x32).png", 32)
+
+
+def rogner(images, *cadre):
+    """Retire la marge vide autour d'une animation."""
+    return [im.crop(cadre) for im in images]
+
+
+def marcheur(nom, d, images):
+    images[f"{nom}_course"] = dossier(d / "02-Run")
+    images[f"{nom}_arme"] = dossier(d / "06-Anticipation")
+    images[f"{nom}_attaque"] = dossier(d / "07-Attack")
+    images[f"{nom}_coup"] = dossier(d / "08-Hit")
+    images[f"{nom}_mort"] = dossier(d / "09-Dead Hit", d / "10-Dead Ground")
 
 
 poussiere = TH / "Captain Clown Nose/Sprites/Dust Particles"
@@ -92,6 +108,25 @@ IMAGES = {
     "poutres": seule(TH / "Pirate Ship/Sprites/Tilesets/Platforms (32x32).png"),
     "lettres": dossier(UI / "Big Text"), "petites": dossier(UI / "Small Text/Small Text"),
     "vie": dossier(UI / "Life Bars/Big Bars"), "touches": dossier(UI / "Mobile Buttons/Mobile Buttons"),
+}
+marcheur("dent", DENT, IMAGES)
+marcheur("etoile", ETOILE, IMAGES)
+IMAGES |= {
+    "cap_plongeon": dossier(EPEE / "19-Air Attack 2"), "fx_plongeon": dossier(FX / "28-Air Attack 2"),
+    "crabe_coup": dossier(CRABE / "08-Hit"),
+    "coq_repos": dossier(PIEGES / "Seashell/Seashell Idle"), "coq_ouvre": dossier(PIEGES / "Seashell/Seashell Opening"),
+    "coq_tir": dossier(PIEGES / "Seashell/Seashell Fire"), "coq_mord": dossier(PIEGES / "Seashell/Seashell Bite"),
+    "coq_coup": dossier(PIEGES / "Seashell/Seashell Hit"), "perle": dossier(PIEGES / "Seashell/Pearl Idle"),
+    "canon_tir": dossier(PIEGES / "Cannon/Cannon Fire"), "canon_coup": dossier(PIEGES / "Cannon/Cannon Hit"),
+    "fx_canon": dossier(PIEGES / "Cannon/Cannon Fire Effect"), "fx_boulet": dossier(PIEGES / "Cannon/Cannon Ball Explosion"),
+    "totem_haut": dossier(PIEGES / "Totems/Head 1/Attack 1"), "totem_bas": dossier(PIEGES / "Totems/Head 2/Attack 2"),
+    "pique": dossier(PIEGES / "Totems/Wood Spike/Idle"),
+    "tresor": dossier(NAV / "Chest/Unlocked"), "piece": dossier(BUTIN / "Gold Coin"), "fx_piece": dossier(BUTIN / "Coin Effect"),
+    "potion": dossier(BUTIN / "Red Potion"), "fx_potion": dossier(BUTIN / "Potion Effect"),
+    "chef_repos": dossier(CHEF / "1-Idle"), "chef_course": dossier(CHEF / "2-Run"), "chef_attaque": dossier(CHEF / "7-Attack"),
+    "chef_ruee": dossier(CHEF / "8-Scare Run"), "chef_coup": dossier(CHEF / "9-Hit"),
+    "chef_mort": dossier(CHEF / "10-Dead Hit", CHEF / "11-Dead Ground"),
+    "bombe": rogner(dossier(BOMBE / "2-Bomb On"), 33, 36, 65, 88), "explosion": dossier(BOMBE / "3-Explotion"),
 }
 
 

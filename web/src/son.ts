@@ -139,6 +139,70 @@ export class Son {
     this.bruit(0.05, 700, 0.35)
   }
 
+  explosion(): void {
+    this.bruit(0.7, 420, 1.6)
+    this.bruit(0.18, 2800, 0.7)
+    this.note('sine', 120, 32, 0.5, 0.8)
+  }
+
+  canon(): void {
+    this.bruit(0.3, 800, 1.1)
+    this.note('sine', 170, 45, 0.24, 0.6)
+  }
+
+  tir(): void {
+    this.note('triangle', 520, 180, 0.12, 0.3)
+  }
+
+  /** Tintement bref : quelque chose se prépare. */
+  alerte(): void {
+    this.note('square', 660, 640, 0.06, 0.1)
+    this.note('square', 880, 860, 0.08, 0.1, 0.07)
+  }
+
+  parade(): void {
+    this.note('triangle', 1500, 900, 0.2, 0.35)
+    this.bruit(0.06, 6000, 0.5)
+  }
+
+  piece(): void {
+    this.note('square', 980, 990, 0.06, 0.09)
+    this.note('square', 1470, 1480, 0.14, 0.09, 0.06)
+  }
+
+  coffre(): void {
+    this.bruit(0.12, 900, 0.5)
+    for (const [i, h] of [523, 659, 784, 1046].entries()) this.note('triangle', h, h, 0.16, 0.25, 0.08 + i * 0.07)
+  }
+
+  /** Potion bue ou fanal allumé : deux notes qui montent. */
+  bienfait(grave = 440): void {
+    this.note('triangle', grave, grave, 0.16, 0.3)
+    this.note('triangle', grave * 1.5, grave * 1.5, 0.26, 0.3, 0.12)
+  }
+
+  esquive(): void {
+    this.bruit(0.14, 1500, 0.4)
+  }
+
+  meche(): void {
+    this.bruit(0.5, 7000, 0.18)
+  }
+
+  grincer(): void {
+    this.note('sawtooth', 70, 130, 0.8, 0.1)
+    this.note('sawtooth', 95, 62, 0.9, 0.08, 0.5)
+  }
+
+  vagues(): void {
+    this.bruit(1.1, 900, 0.6)
+  }
+
+  chef(): void {
+    this.note('sawtooth', 110, 55, 0.8, 0.25)
+    this.note('square', 82, 41, 1, 0.2, 0.1)
+  }
+
   planches(): void {
     for (let i = 0; i < 12; i++) this.bruit(0.12, 500 + i * 60, 0.4, 0.15 + i * 0.07)
   }
