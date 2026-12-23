@@ -5,13 +5,16 @@ import { COULEUR, des, FLOTTAISON } from './navire'
 export type Ambiance = 1 | 2 // 1 : fin d'après-midi, 2 : nuit
 
 const BANDES: Record<Ambiance, string[]> = {
-  1: ['#466f8c', '#6c8f9c', '#a3a898', '#d8b58a', '#eeb576', '#f0a565', '#ea9458'],
+  1: ['#4a6a7f', '#64828f', '#87958f', '#a89f88', '#b79f7d', '#bd9973', '#b98f6c'],
   2: ['#101a2e', '#142238', '#1a2b45', '#213752', '#2a4660', '#35566d', '#42677a'],
 }
 const MER: Record<Ambiance, { fond: string[]; devant: string; crete: string }> = {
   1: { fond: ['#3f8590', '#2f6f7e', '#275f6e', '#1f4d5c', '#183d4b'], devant: '#2f6f7e', crete: COULEUR.ecume },
   2: { fond: ['#24505f', '#1d4351', '#183846', '#132d3a', '#0f242f'], devant: '#1d4351', crete: '#a9c6c9' },
 }
+
+/** Nuages d'une seule teinte, à peine plus clairs que le ciel : les acteurs passent devant. */
+const BRUME = '#b9b39d'
 
 let cache: { cle: string; img: HTMLCanvasElement } | null = null
 
@@ -43,7 +46,7 @@ function voute(L: number, H: number, a: Ambiance): HTMLCanvasElement {
   const [x, y, d] = a === 1 ? [Math.round(L * 0.74), Math.round(H * 0.56), 23] : [Math.round(L * 0.78), Math.round(H * 0.24), 17]
   for (let j = -d; j <= d; j++) {
     const l = Math.round(Math.sqrt(d * d - j * j))
-    g.fillStyle = a === 1 ? '#fbe7b5' : '#e8ecdc'
+    g.fillStyle = a === 1 ? '#d9c79c' : '#e8ecdc'
     g.fillRect(x - l, y + j, l * 2, 1)
   }
   if (a === 2) {
@@ -63,14 +66,14 @@ export function peindreCiel(g: Ctx, L: number, H: number, cx: number, cy: number
   const base = Math.min(sol, Math.round(H * 0.62 - cy * 0.15))
   for (let i = -1; i <= Math.ceil(L / 448) + 1; i++) {
     const x = i * 448 - (((cx * 0.12 + t * 0.002) % 448) + 448) % 448
-    poser(g, 'nuages', 0, x, base - 101, false, nuit ? '#1f3350' : undefined)
+    poser(g, 'nuages', 0, x, base - 101, false, nuit ? '#1f3350' : BRUME)
   }
-  g.fillStyle = nuit ? '#1f3350' : '#f4efdc'
+  g.fillStyle = nuit ? '#1f3350' : BRUME
   if (sol > base) g.fillRect(0, base, L, sol - base)
   const large = L + 300
   for (const [n, k, dy, v] of [['nuage1', 60, 0.12, 0.006], ['nuage2', 330, 0.26, 0.004], ['nuage3', 560, 0.07, 0.005]] as const) {
     const x = ((((k + t * v - cx * 0.2) % large) + large) % large) - 150
-    poser(g, n, 0, x, H * dy - cy * 0.1 + 10, false, nuit ? '#2b4362' : undefined)
+    poser(g, n, 0, x, H * dy - cy * 0.1 + 10, false, nuit ? '#2b4362' : '#93a09b')
   }
 }
 

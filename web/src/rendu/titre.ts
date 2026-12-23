@@ -3,6 +3,7 @@
 import type { Niveau } from '../sim/collisions'
 import { poser, T, toile, type Ctx } from './atlas'
 import { houle, peindreCiel, peindreMer } from './ciel'
+import { AVANCE, BORD as BORD_VU, REPOS } from './scene'
 import { bordages, COULEUR, des, MARGE, peindreNavire, voile } from './navire'
 
 const R = 5 // réduction de la miniature
@@ -13,7 +14,7 @@ const BORD = { gauche: 60, droite: 130, haut: 190, bas: 24 }
 const PLANCHE = 20
 const MATS = [{ x: 56, h: 134, l: 64 }, { x: 156, h: 168, l: 88 }, { x: 252, h: 142, l: 68 }]
 export const OUVERTURE = 2300
-const PALIERS = [1100, 1250, 1400, 1550, 1700] // début de chaque grossissement, de x1 à x5
+const APPROCHE = [1100, 1700] as const // la caméra entre dans la coupe, par grossissements entiers
 
 function moyenne(src: HTMLCanvasElement): HTMLCanvasElement {
   const d = src.getContext('2d')!.getImageData(MARGE.gauche, MARGE.haut, L * R, H * R).data
@@ -189,7 +190,8 @@ export class Titre {
     if (this.ouvert >= 0) this.ouvert += dt
   }
 
-  dessiner(g: Ctx, Lv: number, Hv: number, calme: boolean): void {
+  /** `rapport` : échelle de la partie sur celle du titre, pour finir au même cadrage. */
+  dessiner(g: Ctx, Lv: number, Hv: number, calme: boolean, rapport: number): void {
     const paysage = Lv > Hv * 1.15
     // Le navire occupe la droite ; en portrait, le milieu
     const large = L + 34 + 90
@@ -198,13 +200,13 @@ export class Titre {
     const bob = calme ? 0 : Math.round(Math.sin(this.t / 900) * 1.4)
     const o = this.ouvert
     let k = 1
-    for (const [i, p] of PALIERS.entries()) if (o >= p) k = i + 1
+    const fin = Math.max(2, Math.round(R * rapport))
+    if (o >= APPROCHE[0]) k = Math.min(fin, 2 + Math.floor(((o - APPROCHE[0]) / (APPROCHE[1] - APPROCHE[0])) * (fin - 1)))
     if (k > 1) {
       // On vise le départ du capitaine : première travée de la dunette
-      const bx = (4.2 * T) / R
-      const by = (2.6 * T) / R
-      const px = Math.round(Math.max(Lv / 2 - 104, bx * k) - Lv / 2)
-      const py = Math.round(by * k - Hv / 2)
+      const z = k / R
+      const px = Math.round(Math.max(-BORD_VU * z, 122 * z + Math.min(AVANCE * z, Lv * 0.17) - Lv / 2))
+      const py = Math.round(4 * T * z - Hv * REPOS)
       peindreCiel(g, Lv, Hv, px, py, this.t, 1, EAU * k)
       peindreMer(g, Lv, Hv, px, py, this.t, 1, EAU * k)
       g.drawImage(this.voiles, -px - BORD.gauche * k, -py - BORD.haut * k, this.voiles.width * k, this.voiles.height * k)

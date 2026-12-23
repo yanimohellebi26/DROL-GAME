@@ -36,7 +36,12 @@ body {
   display: none !important;
 }
 
-#jeu {
+#hud {
+  pointer-events: none;
+}
+
+#jeu,
+#hud {
   position: fixed;
   top: 0;
   left: 0;
@@ -266,7 +271,7 @@ input[type='range']::-moz-range-thumb {
 .papier {
   position: fixed;
   left: 50%;
-  top: 36px;
+  bottom: 24px;
   transform: translateX(-50%);
   width: max-content;
   max-width: min(560px, 100vw);
@@ -378,7 +383,9 @@ input[type='range']::-moz-range-thumb {
   }
 
   .papier {
-    top: 18px;
+    bottom: 6px;
+    max-width: calc(100vw - 400px);
+    border-width: 26px 28px 24px;
   }
 }
 
@@ -415,7 +422,8 @@ input[type='range']::-moz-range-thumb {
   }
 
   .papier {
-    top: 60px;
+    bottom: auto;
+    top: 150px;
   }
 
   #tactile {

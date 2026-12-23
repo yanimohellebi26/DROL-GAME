@@ -19,6 +19,8 @@ type Etat = 'titre' | 'ouverture' | 'jeu' | 'pause' | 'niveauFini' | 'victoire' 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
 const canvas = $<HTMLCanvasElement>('jeu')
 const g = canvas.getContext('2d', { alpha: false })! as Ctx
+const toileHud = $<HTMLCanvasElement>('hud')
+const gHud = toileHud.getContext('2d')! as Ctx
 const ecran = $('ecran')
 const tactile = $('tactile')
 const boutonPause = $<HTMLButtonElement>('pause')
@@ -80,6 +82,7 @@ function aller(e: Etat): void {
   etat = e
   dimensionner()
   boutonPause.hidden = e !== 'jeu'
+  toileHud.hidden = e === 'titre' || e === 'ouverture'
   tactile.hidden = e !== 'jeu' || !auDoigt.matches
   if (e !== 'jeu') consigne.hidden = true
   lacher()
@@ -366,29 +369,38 @@ function poserTactile(): void {
 
 let L = 0
 let H = 0
-let echelle = 1
-/** La toile a la taille du monde en pixels d'art ; un pixel d'art couvre k x k pixels de l'écran. */
+/** Pixels de l'écran par pixel d'art : pour l'écran titre, pour la partie et pour l'interface. */
+let kTitre = 1
+let kJeu = 1
+let kHud = 2
+const HAUTEUR_CAPITAINE = 28
+
+/** Donne à une toile la taille de l'écran en pixels d'art, chacun couvrant k x k pixels. */
+function tailler(c: HTMLCanvasElement, k: number, l: number, h: number, d: number): [number, number] {
+  const [x, y] = [Math.ceil(l / k), Math.ceil(h / k)]
+  if (c.width !== x || c.height !== y) {
+    c.width = x
+    c.height = y
+  }
+  c.style.width = `${(x * k) / d}px`
+  c.style.height = `${(y * k) / d}px`
+  c.getContext('2d')!.imageSmoothingEnabled = false
+  return [x, y]
+}
+
 function dimensionner(): void {
   const d = devicePixelRatio || 1
   const [l, h] = [Math.round(innerWidth * d), Math.round(innerHeight * d)]
+  // Titre : le galion entier doit tenir à côté du menu, ou dans la largeur en portrait
+  const menu = l > h ? (innerHeight <= 480 ? 300 : 380) * d : 0
   const visee = innerHeight < 500 ? 262 : innerHeight < 700 ? 300 : 340
-  let k = Math.min(Math.floor(h / visee), Math.floor(l / 360))
-  if (etat === 'titre' || etat === 'ouverture') {
-    // Le galion entier doit tenir à côté du menu, ou dans la largeur en portrait
-    const menu = l > h ? (innerHeight <= 480 ? 300 : 380) * d : 0
-    k = Math.min(k, Math.floor((l - menu) / 448))
-  }
-  k = Math.max(1, k)
-  L = Math.ceil(l / k)
-  H = Math.ceil(h / k)
-  echelle = k / d
-  if (canvas.width !== L || canvas.height !== H) {
-    canvas.width = L
-    canvas.height = H
-  }
-  canvas.style.width = `${(L * k) / d}px`
-  canvas.style.height = `${(H * k) / d}px`
-  g.imageSmoothingEnabled = false
+  kTitre = Math.max(1, Math.min(Math.floor(h / visee), Math.floor(l / 360), Math.floor((l - menu) / 448)))
+  // Partie : le capitaine mesure au moins 60 px sur un téléphone couché, 90 px sur 900 px de haut
+  const vu = 60 + Math.max(0, innerHeight - 390) * (30 / 510)
+  kJeu = Math.max(1, Math.min(Math.ceil((vu / HAUTEUR_CAPITAINE) * d - 0.01), Math.floor(l / 190)))
+  kHud = Math.max(1, Math.round((Math.min(innerWidth, innerHeight) < 500 ? 1.5 : innerHeight < 1200 ? 2 : 3) * d))
+  ;[L, H] = tailler(canvas, etat === 'titre' || etat === 'ouverture' ? kTitre : kJeu, l, h, d)
+  tailler(toileHud, kHud, l, h, d)
 }
 
 let avant = 0
@@ -399,7 +411,7 @@ function image(t: number): void {
   avant = t
   if (etat === 'titre' || etat === 'ouverture') {
     titre.animer(dt)
-    titre.dessiner(g, L, H, calme.matches)
+    titre.dessiner(g, L, H, calme.matches, kJeu / kTitre)
     if (etat === 'ouverture' && titre.ouvert >= OUVERTURE - 420) lancer(1, 0)
     return
   }
@@ -438,7 +450,9 @@ function image(t: number): void {
       if (finDepuis > (m.issue === 'gagne' ? 1700 : 500)) aller(m.issue === 'perdu' ? 'defaite' : numero < NIVEAUX ? 'niveauFini' : 'victoire')
     }
   } else s.cadrer(L, H, 0)
-  s.dessiner(g, L, H, m.issue === 'enCours' ? Math.min(1, reste / PAS) : 1, echelle < 1.25 && L >= 800 ? 2 : 1, Math.ceil(66 / echelle))
+  s.dessiner(g, L, H, m.issue === 'enCours' ? Math.min(1, reste / PAS) : 1, {
+    g: gHud, L: toileHud.width, H: toileHud.height, f: kJeu / kHud, bord: Math.ceil((66 * (devicePixelRatio || 1)) / kHud),
+  })
 }
 
 async function charger(n: number): Promise<Niveau> {

@@ -1,5 +1,5 @@
 // Une partie à l'écran : caméra, acteurs, effets et HUD. La scène lit le monde, elle ne le modifie pas.
-import { CASE, type Boite, type Niveau } from '../sim/collisions'
+import { CASE, VIDE, type Boite, type Niveau } from '../sim/collisions'
 import { MAJ_PAR_IMAGE, MAJ_PAR_SECONDE, VIE_MAX, type Evenement, type Genre, type Monde } from '../sim/monde'
 import { ecrire, poser, T, texte, toile, type Ctx, type Nom } from './atlas'
 import { houle, peindreCiel, peindreFlots, peindreMer, type Ambiance } from './ciel'
@@ -58,6 +58,10 @@ interface Bulle {
 }
 
 const DUREE_VOL = 780
+/** Mer visible au-delà de la coque, avance de la caméra, hauteur du pont dans l'image. */
+export const BORD = 40
+export const AVANCE = 58
+export const REPOS = 0.66
 const pieds = (b: Boite): [number, number] => [(b.x + b.l / 2) * ART, (b.y + b.h) * ART]
 const sens = (n: number) => n < 0
 
@@ -87,7 +91,11 @@ export class Scene {
   private affiche = 0
   private eclairVie = 0
   private cadre = { L: 0, H: 0 }
+  /** Abscisse du capitaine à l'écran, en pixels d'art. */
+  vu = 0
   private premier = true
+  private avance = 0
+  private pont = 4
 
   constructor(readonly monde: Monde, niveau: Niveau, readonly numero: number, readonly options: Options) {
     this.navire = peindreNavire(niveau, numero)
@@ -247,31 +255,44 @@ export class Scene {
   /** Centre visé par la caméra, borné pour garder du navire à l'écran. */
   private viser(b: Boite, L: number, H: number): [number, number] {
     const [px, py] = pieds(b)
-    const etage = Math.max(0, Math.min(3, Math.floor((py - 4) / (4 * T))))
-    const x = px + this.monde.joueur.sens * 26
-    const bord = L / 2 - 104
-    const cx = bord * 2 > this.navire.largeur ? this.navire.largeur / 2 : Math.max(bord, Math.min(this.navire.largeur - bord, x))
-    // En chute, la caméra suit le corps ; posée, elle cadre le pont
-    const cible = this.monde.joueur.enLAir && this.chute > 3 ? py - 20 : (etage * 4 + 2.6) * T
-    return [cx - L / 2, cible - H / 2 + Math.min(14, H * 0.03)]
+    const j = this.monde.joueur
+    const cx = Math.max(-BORD, Math.min(this.navire.largeur + BORD - L, px + this.avance - L / 2))
+    // Le pont où l'on se posera donne la hauteur : la caméra y descend pendant la chute, pas après
+    const carte = this.monde.carte
+    const c = Math.floor((b.x + b.l / 2) / CASE)
+    let sol = Math.floor((b.y + b.h - 2) / CASE) + 1
+    while (sol < 16 && carte[sol]![c] === VIDE) sol++
+    if (!j.enLAir || sol > this.pont) this.pont = sol
+    // Une trappe à moins de cinq cases devant : on montre déjà le pont du dessous
+    let trou = false
+    for (let i = 0; i < 5 && !trou; i++) trou = this.pont < 16 && carte[this.pont]![c + i * j.sens] === VIDE
+    const bas = this.pont * T - H * REPOS
+    return [cx, trou && !j.enLAir ? Math.max(bas, Math.min(py - Math.min(62, H * 0.3), (this.pont + 4) * T + 14 - H)) : bas]
   }
 
   cadrer(L: number, H: number, dt: number, a = 1): void {
-    const [x, y] = this.viser(this.lisse(-1, this.monde.joueur, a), L, H)
+    const j = this.monde.joueur
+    const but = j.sens * Math.min(AVANCE, L * 0.17)
+    if (this.premier) this.avance = but
+    this.avance += (but - this.avance) * (1 - Math.exp(-dt / (j.etat === 'course' ? 260 : 700)))
+    const [x, y] = this.viser(this.lisse(-1, j, a), L, H)
+    this.camera.x = x
     if (this.premier || this.cadre.L !== L || this.cadre.H !== H) {
-      this.camera = { x, y }
+      this.camera.y = y
       this.cadre = { L, H }
       this.premier = false
-      return
-    }
-    this.camera.x += (x - this.camera.x) * (1 - Math.exp(-dt / 170))
-    this.camera.y += (y - this.camera.y) * (1 - Math.exp(-dt / 150))
+    } else this.camera.y += (y - this.camera.y) * (1 - Math.exp(-dt / (j.enLAir ? 150 : 230)))
+    // Même en pleine chute, le capitaine reste sous l'interface
+    this.camera.y = Math.min(this.camera.y, pieds(this.lisse(-1, j, a))[1] - Math.min(62, H * 0.3))
   }
 
-  /** `u` agrandit le HUD par un entier, pour les petits écrans peu denses. */
-  dessiner(g: Ctx, L: number, H: number, a: number, u: number, bord: number): void {
+  /** `hud` a sa propre échelle : `f` pixels de l'interface par pixel du monde. */
+  dessiner(g: Ctx, L: number, H: number, a: number, hud: { g: Ctx; L: number; H: number; f: number; bord: number }): void {
     const s = Math.ceil(this.secousse)
-    const cx = Math.round(this.camera.x) + (s ? Math.round((Math.random() * 2 - 1) * s) : 0)
+    // Arrondir la caméra par rapport au capitaine : il ne tremble pas d'un pixel à l'écran
+    const px = pieds(this.lisse(-1, this.monde.joueur, a))[0]
+    this.vu = Math.round(px - this.camera.x)
+    const cx = Math.round(px) - this.vu + (s ? Math.round((Math.random() * 2 - 1) * s) : 0)
     const cy = Math.round(this.camera.y) + (s ? Math.round((Math.random() * 2 - 1) * s) : 0)
     peindreCiel(g, L, H, cx, cy, this.t, this.ambiance)
     peindreMer(g, L, H, cx, cy, this.t, this.ambiance)
@@ -300,17 +321,23 @@ export class Scene {
     }
     g.restore()
     peindreFlots(g, L, H, cx, cy, this.t, this.ambiance, FLOTTAISON, [0, n.largeur], n.hauteur)
-    g.save()
-    g.scale(u, u)
-    this.vie(g)
-    this.canot(g, Math.ceil(L / u), Math.floor(H / u), cx, cy, u)
-    this.score(g, Math.floor((L - bord) / u))
-    g.restore()
+    // Avant-plan, plus proche que les acteurs : il défile plus vite
+    for (const p of n.pendus) {
+      const x = Math.round((p.x - cx - L / 2) * 1.25 + L / 2) - 20
+      if (x > -40 && x < L) g.drawImage(p.img, x, p.y - cy)
+    }
+
+    hud.g.clearRect(0, 0, hud.L, hud.H)
+    this.vie(hud.g)
+    this.canot(hud.g, hud.L, cx, cy, hud.f)
+    this.score(hud.g, hud.L - hud.bord)
   }
 
   private decorAnime(g: Ctx): void {
     const i = Math.floor(this.t / 110)
+    g.globalAlpha = 0.5
     for (const h of this.navire.hublots) poser(g, 'fenetre', i, h.x, h.y)
+    g.globalAlpha = 1
     for (const b of this.navire.bougies) {
       poser(g, 'bougie', i + (b.x % 5), b.x - 16, b.y - 26)
     }
@@ -484,17 +511,17 @@ export class Scene {
     const k = 2
     const x = droite - s.length * 11 * k
     ecrire(g, s, x, 6, k)
-    texte(g, 'SCORE', x - 38, 14, COULEUR.ecume, 1)
+    if (droite > 330) texte(g, 'SCORE', x - 38, 14, COULEUR.ecume, 1)
   }
 
-  /** Largeur du canot, une place de 21 px par membre d'équipage. */
-  private canot(g: Ctx, L: number, H: number, cx: number, cy: number, u: number): void {
+  /** Le canot pend à ses palans, en haut de l'écran : une place de 21 px par membre d'équipage. */
+  private canot(g: Ctx, L: number, cx: number, cy: number, f: number): void {
     const total = this.monde.equipage.length
     const large = total * 21 + 34
     const x = Math.round((L - large) / 2)
-    const bas = H - 6
-    const roulis = Math.round(Math.sin(this.t / 700) * 1)
-    const y = bas - 20 + roulis
+    // Sur un écran étroit, il passe sous la barre de vie et le score
+    const y = (L < large + 260 ? 56 : 26) + Math.round(Math.sin(this.t / 700))
+    const bas = y + 20
     const siege = (i: number): [number, number] => [x + 24 + i * 21, y + 6]
 
     for (let i = 0; i < total; i++) {
@@ -528,33 +555,30 @@ export class Scene {
       k.clearRect(large - 40, 0, 40, 26)
       k.drawImage(f, large - 40, 0)
     }
-    g.drawImage(c, x, y)
-    // Un ruban de mer au ras de l'écran porte le canot
-    const nuit = this.ambiance === 2
-    for (let i = 0; i < L; i += 3) {
-      const h = houle(i, this.t)
-      g.fillStyle = nuit ? '#a9c6c9' : COULEUR.ecume
-      g.fillRect(i, bas - 1 + h, 3, 1)
-      g.fillStyle = nuit ? '#1d4351' : COULEUR.mer
-      g.fillRect(i, bas + h, 3, 10)
+    for (const bout of [x + 8, x + large - 14]) {
+      g.fillStyle = COULEUR.trait
+      g.fillRect(bout - 1, 0, 4, y + 8)
+      g.fillStyle = COULEUR.voileOmbre
+      for (let i = 0; i < y + 8; i += 3) g.fillRect(bout, i, 2, 2)
     }
+    g.drawImage(c, x, y)
     const reste = this.monde.aSauver
     const mot = this.options.reste.toUpperCase()
     if (reste > 0) {
-      texte(g, mot, x + large + 6, bas - 15, COULEUR.ecume, 1)
-      ecrire(g, String(reste), x + large + 10 + mot.length * 6, bas - 18)
+      ecrire(g, String(reste), x + large + 5, bas - 18)
+      if (L > 330) texte(g, mot, x + large + 7 + String(reste).length * 11, bas - 14, COULEUR.ecume, 1)
     }
 
     for (const v of this.vols) {
       const k2 = v.t / DUREE_VOL
       const e = k2 * k2 * (3 - 2 * k2)
       const [sx, sy] = siege(v.siege)
-      const x0 = (v.x - cx) / u
-      const y0 = (v.y - cy) / u
+      const x0 = (v.x - cx) * f
+      const y0 = (v.y - cy) * f
       const px = x0 + (sx - x0) * e
       const py = y0 + (sy - y0) * e - Math.sin(k2 * Math.PI) * 46
       this.passager(g, v.genre, px, py, Math.floor(v.t / 60), v.t < 80 ? '#ffffff' : undefined, true)
-      if (Math.random() < 0.5) this.eclats.push({ x: px * u + cx, y: py * u + cy - 10, vx: 0, vy: 0, t: 0, duree: 240, couleur: COULEUR.ecume, c: 1 })
+      if (Math.random() < 0.5) this.eclats.push({ x: px / f + cx, y: py / f + cy - 10, vx: 0, vy: 0, t: 0, duree: 240, couleur: COULEUR.ecume, c: 1 })
     }
   }
 
