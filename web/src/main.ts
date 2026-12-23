@@ -371,7 +371,7 @@ let echelle = 1
 function dimensionner(): void {
   const d = devicePixelRatio || 1
   const [l, h] = [Math.round(innerWidth * d), Math.round(innerHeight * d)]
-  const visee = innerHeight < 500 ? 262 : 340
+  const visee = innerHeight < 500 ? 262 : innerHeight < 700 ? 300 : 340
   let k = Math.min(Math.floor(h / visee), Math.floor(l / 360))
   if (etat === 'titre' || etat === 'ouverture') {
     // Le galion entier doit tenir à côté du menu, ou dans la largeur en portrait
