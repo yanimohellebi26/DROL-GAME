@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { piloter } from '../e2e/pilote.mjs'
+import { ANNONCE } from '../src/rendu/scene'
 import { CASE, VIDE, type Niveau } from '../src/sim/collisions'
-import { DEGATS_CRABE, ENTRE_VAGUES, Monde, PREMIERE_VAGUE, type Evenement } from '../src/sim/monde'
+import { DEGATS_CRABE, ENTRE_VAGUES, MAJ_PAR_SECONDE, Monde, PREMIERE_VAGUE, type Evenement } from '../src/sim/monde'
 import { chargerNiveau, NIVEAUX } from './niveaux'
 
 /** Un seul étage : sol en ligne 4, porte en colonne `porte`, un roi tout à droite. */
@@ -120,4 +121,9 @@ it.each(NIVEAUX)('le niveau %i se termine au clavier', (n) => {
   expect(m.issue, `vie ${m.joueur.vie}, reste ${m.aSauver}/${total} après ${i / 200} s`).toBe('gagne')
   const vaincus = m.evenements.filter((e) => e.type === 'crabeVaincu').length
   expect(m.joueur.score).toBe(total * 15 + vaincus * 10)
+})
+
+it('une porte prévient au moins 0,8 s avant de laisser sortir un crabe', () => {
+  expect(ANNONCE / MAJ_PAR_SECONDE).toBeGreaterThanOrEqual(0.8)
+  expect(PREMIERE_VAGUE).toBeGreaterThan(ANNONCE)
 })
