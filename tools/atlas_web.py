@@ -110,17 +110,23 @@ def assembler(largeur=1024):
         x += colonnes * w
         rang = max(rang, lignes * h)
     planche = planche.crop((0, 0, largeur, y + rang))
-    planche.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     planche.save(WEB / "public/atlas.png", optimize=True)
     (WEB / "src/rendu/atlas.json").write_text("{\n" + ",\n".join(f'  "{k}": {json.dumps(v)}' for k, v in sorted(index.items())) + "\n}\n")
     print("atlas", planche.size, (WEB / "public/atlas.png").stat().st_size, "octets,", len(index), "entrées")
 
 
-def cadre(nom, source, cote):
-    """Rassemble les morceaux 1 à 9 d'un panneau du pack en une image 3 x 3, pour border-image."""
+def cadre(nom, source, cote, premier=1, sombre=0):
+    """Rassemble neuf morceaux qui se suivent d'un panneau du pack en une image 3 x 3, pour border-image."""
     im = Image.new("RGBA", (cote * 3, cote * 3))
     for i in range(9):
-        im.paste(Image.open(UI / source / f"{i + 1}.png").convert("RGBA"), (i % 3 * cote, i // 3 * cote))
+        im.paste(Image.open(UI / source / f"{i + premier}.png").convert("RGBA"), (i % 3 * cote, i // 3 * cote))
+    if sombre:
+        # Le panneau reçoit du texte clair et s'étire en largeur : ses planches sont foncées et sans
+        # joint vertical. Le cadre du pack ne change pas.
+        for y in range(sombre, im.height - sombre):
+            ton = {0: (66, 40, 46), 1: (140, 94, 78)}.get(y % 8, (122, 80, 68))
+            for x in range(sombre, im.width - sombre):
+                im.putpixel((x, y), ton + (255,))
     im.save(WEB / f"public/ui/{nom}.png", optimize=True)
     print(nom, im.size, im.getchannel("A").getbbox())
 
@@ -128,7 +134,7 @@ def cadre(nom, source, cote):
 for d in ("public/ui", "src/rendu"):
     (WEB / d).mkdir(parents=True, exist_ok=True)
 assembler()
-cadre("planche", "Yellow Board", 32)
+cadre("planche", "Yellow Board", 32, sombre=11)
 cadre("papier", "Yellow Paper", 32)
-cadre("bouton", "Yellow Button", 14)
-cadre("bouton-vert", "Green Button", 14)
+cadre("bouton", "Yellow Button", 14, 8)
+cadre("bouton-vert", "Green Button", 14, 8)

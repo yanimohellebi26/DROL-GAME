@@ -1,0 +1,424 @@
+:root {
+  --goudron: #3a2a2e;
+  --goudron-sombre: #281d24;
+  --planche: #b0735a;
+  --lanterne: #f2b45a;
+  --mer: #2f6f7e;
+  --ecume: #eaf2e3;
+  --pas: 2px; /* un pixel d'art, à l'échelle de l'interface */
+  font-family: 'Pixelify Sans', ui-monospace, monospace;
+  font-size: 20px;
+  line-height: 1.35;
+  color: var(--ecume);
+  background: #1f4d5c;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#jeu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+}
+
+#ecran {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  display: grid;
+}
+
+#ecran:empty {
+  display: none;
+}
+
+.invisible {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* --- Titre --- */
+
+.titre {
+  align-self: center;
+  justify-self: start;
+  width: min(330px, 100%);
+  margin-left: clamp(0px, 6vw - 60px, 72px);
+}
+
+.titre h1 {
+  width: 100%;
+  margin: 0 0 14px;
+  line-height: 0;
+}
+
+.titre h1 canvas {
+  width: 100%;
+  max-width: 330px;
+  image-rendering: pixelated;
+}
+
+.titre .accroche {
+  margin: 0 0 22px;
+  color: var(--goudron-sombre);
+  font-weight: 500;
+}
+
+.titre nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.titre .bouton.principal,
+.titre .bouton:last-child {
+  grid-column: 1 / -1;
+}
+
+/* --- Boutons et panneaux, en neuf morceaux --- */
+
+.bouton {
+  font: inherit;
+  font-weight: 600;
+  color: var(--goudron-sombre);
+  background: none;
+  min-height: 50px;
+  padding: 0 4px 4px;
+  border: 14px solid transparent;
+  border-width: 10px 14px;
+  border-image: url('/ui/bouton.png') 14 fill / 28px stretch;
+  image-rendering: pixelated;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.bouton.principal {
+  border-image-source: url('/ui/bouton-vert.png');
+  border-width: 18px 24px;
+  color: #fff3dc;
+  text-shadow: 0 3px 0 #22443c;
+  font-size: 34px;
+  min-height: 76px;
+}
+
+.bouton:hover {
+  filter: brightness(1.12);
+}
+
+.bouton:active {
+  transform: translateY(2px);
+  filter: brightness(0.92);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ecume);
+  outline-offset: 2px;
+}
+
+.panneau {
+  align-self: center;
+  justify-self: center;
+  width: min(520px, 100%);
+  padding: 4px 12px 12px;
+  border: 40px solid transparent;
+  border-width: 38px 40px;
+  border-image: url('/ui/planche.png') 32 fill / 64px stretch round;
+  image-rendering: pixelated;
+  text-align: center;
+}
+
+.panneau h2 {
+  margin: 0 0 10px;
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #fff3dc;
+  text-shadow: 0 3px 0 #4b2a2a;
+  text-wrap: balance;
+}
+
+.panneau p {
+  margin: 0 0 16px;
+  color: #fff3dc;
+  text-wrap: pretty;
+}
+
+.panneau .total {
+  font-size: 26px;
+  font-weight: 600;
+  color: #ffd98a;
+}
+
+.panneau a {
+  color: #ffd98a;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+}
+
+.reglage {
+  display: grid;
+  grid-template-columns: 1fr 150px;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  text-align: left;
+  color: #fff3dc;
+}
+
+.reglage .bouton {
+  width: 100%;
+}
+
+input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: linear-gradient(#4b2a2a, #4b2a2a) center / 100% 10px no-repeat;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 30px;
+  background: var(--lanterne);
+  border: 3px solid var(--goudron-sombre);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 26px;
+  border-radius: 0;
+  background: var(--lanterne);
+  border: 3px solid var(--goudron-sombre);
+}
+
+/* --- Pendant la partie --- */
+
+.voile {
+  background: rgb(20 26 34 / 0.55);
+}
+
+#pause {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background: none;
+  border: 14px solid transparent;
+  border-image: url('/ui/bouton.png') 14 fill / 28px stretch;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+#pause::before,
+#pause::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  width: 5px;
+  height: 15px;
+  background: var(--goudron-sombre);
+}
+
+#pause::after {
+  left: 12px;
+}
+
+.papier {
+  position: fixed;
+  left: 50%;
+  top: 36px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(560px, 100vw);
+  margin: 0;
+  padding: 0;
+  color: var(--goudron-sombre);
+  border: solid transparent;
+  border-width: 42px 44px 40px;
+  border-image: url('/ui/papier.png') 32 fill / 64px stretch;
+  image-rendering: pixelated;
+  font-weight: 500;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+#tactile {
+  position: fixed;
+  inset: auto 0 max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+#tactile div {
+  display: flex;
+  gap: 12px;
+}
+
+#tactile button {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0.82;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+#tactile button canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+#tactile button.enfonce {
+  opacity: 1;
+  transform: translateY(4px);
+}
+
+/* --- Petits écrans --- */
+
+@media (max-height: 480px) {
+  :root {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+
+  .titre {
+    width: 264px;
+    margin-left: 0;
+  }
+
+  .titre h1 {
+    margin-bottom: 8px;
+  }
+
+  .titre h1 canvas {
+    max-width: 220px;
+  }
+
+  .titre .accroche {
+    margin-bottom: 12px;
+  }
+
+  .titre .bouton.principal {
+    min-height: 62px;
+    border-width: 12px 24px;
+    font-size: 28px;
+  }
+
+  .panneau {
+    border-width: 26px 30px;
+    border-image-width: 40px;
+    padding: 0 6px 4px;
+    width: min(600px, 100%);
+  }
+
+  .panneau h2 {
+    font-size: 28px;
+    margin-bottom: 6px;
+  }
+
+  .panneau p {
+    margin-bottom: 8px;
+  }
+
+  .actions {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+
+  .actions .bouton {
+    font-size: 16px;
+  }
+
+  .papier {
+    top: 18px;
+  }
+}
+
+@media (orientation: portrait) {
+  .titre {
+    align-self: stretch;
+    justify-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin: 0;
+  }
+
+  .titre nav {
+    margin-top: auto;
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .titre h1 {
+    max-width: 300px;
+    margin-top: 12px;
+  }
+
+  .panneau {
+    border-width: 32px 28px;
+    border-image-width: 48px;
+    padding: 0 4px 4px;
+  }
+
+  .reglage {
+    grid-template-columns: 1fr 120px;
+  }
+
+  .papier {
+    top: 60px;
+  }
+
+  #tactile {
+    bottom: 84px;
+  }
+}
