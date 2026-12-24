@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/yanimohellebi26/DROL-GAME/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/DROL-GAME/actions/workflows/ci.yml)
 
+> **In English.** A pirate platform game inspired by Drol (Brøderbund, 1983): work your way down a galleon and bring the crew back to the rowboat. The original is a team project in plain Java, with no engine. The web version, in TypeScript and canvas, has six galleons and a final duel, and a script finishes all six in a real browser with real key presses. Network co-op, in the Java version, is unfinished. [Play in the browser](https://drol-game.vercel.app).
+
 **[Jouer dans le navigateur : drol-game.vercel.app](https://drol-game.vercel.app/)**
 
 Jeu de plateforme inspiré de *Drol* (Brøderbund, 1983) et transposé chez les pirates : descendez les ponts d'un galion, évitez ou frappez les crabes, et ramenez tout l'équipage au canot pour passer au niveau suivant. La version web compte six galions et se termine par un duel contre le chef des pirates.
