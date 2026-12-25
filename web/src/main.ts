@@ -300,6 +300,8 @@ function montrer(e: HTMLElement): void {
   e.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions)
 }
 
+const DEPOT = 'https://github.com/yanimohellebi26/DROL-GAME'
+
 function menuReglages(retour: () => void): void {
   const curseur = (mot: string, cle: 'musique' | 'effets') => {
     const i = el('input', { type: 'range', min: '0', max: '100', step: '10', value: String(reglages[cle]) })
@@ -339,7 +341,7 @@ function menuCredits(): void {
     el('section', { class: 'panneau' },
       el('h2', {}, T.credits),
       ...T.creditsTexte.map((l) => el('p', {}, l)),
-      el('p', {}, el('a', { href: 'https://github.com/yanimohellebi26/DROL-GAME', rel: 'noopener' }, T.source)),
+      el('p', {}, el('a', { href: DEPOT, rel: 'noopener' }, T.source)),
       el('div', { class: 'actions' }, bouton(T.retour, menu)),
     ),
   )
@@ -424,6 +426,7 @@ function menu(): void {
               appliquer()
               menu()
             }),
+            el('a', { class: 'bouton', href: DEPOT, rel: 'noopener' }, T.source),
           ),
         ),
       )
