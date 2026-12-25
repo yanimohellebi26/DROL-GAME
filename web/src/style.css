@@ -1,3 +1,41 @@
+/* Dans Pixelify Sans, le B se lit G, le C se lit 0 et le 5 se lit S : ces lettres et les chiffres viennent de Jersey 10.
+   Une règle par graisse : le navigateur ne complète une police qu'à graisse égale. */
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 116%;
+  src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+30-39, U+42-43;
+}
+
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-weight: 500;
+  font-display: swap;
+  size-adjust: 116%;
+  src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+30-39, U+42-43;
+}
+
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-weight: 600;
+  font-display: swap;
+  size-adjust: 116%;
+  src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+30-39, U+42-43;
+}
+
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-weight: 700;
+  font-display: swap;
+  size-adjust: 116%;
+  src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+30-39, U+42-43;
+}
+
 :root {
   --goudron: #3a2a2e;
   --goudron-sombre: #281d24;
@@ -303,7 +341,153 @@ input[type='range']::-moz-range-thumb {
   border: 3px solid var(--goudron-sombre);
 }
 
+/* --- Médailles et touches dessinées --- */
+
+.medailles {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.medailles li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 17px;
+  line-height: 1.1;
+  color: #d9b9a0;
+}
+
+.medailles .acquise {
+  color: #ffd98a;
+}
+
+.medailles canvas {
+  width: 54px;
+  image-rendering: pixelated;
+}
+
+.medailles .neuve canvas {
+  animation: frapper 520ms steps(6) 250ms backwards;
+}
+
+@keyframes frapper {
+  from {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.88);
+    opacity: 1;
+  }
+}
+
+.entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.barre {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.barre canvas {
+  width: 27px;
+  image-rendering: pixelated;
+}
+
+.touche {
+  height: 30px;
+  margin: -6px 2px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+
+.commandes {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 18px;
+  color: #fff3dc;
+  text-align: left;
+  font-size: 17px;
+  line-height: 1.1;
+}
+
+.commandes li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
 /* --- Pendant la partie --- */
+
+#carton {
+  position: fixed;
+  left: 50%;
+  top: 19%;
+  translate: -50% 0;
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 92vw;
+  color: #fff3dc;
+  text-align: center;
+  text-shadow: 2px 0 #281d24, -2px 0 #281d24, 0 2px #281d24, 0 -2px #281d24, 0 5px #281d24;
+  pointer-events: none;
+  animation: carton 2600ms both;
+}
+
+#carton small {
+  font-size: 21px;
+  font-weight: 600;
+  color: #ffd98a;
+}
+
+#carton strong {
+  font-size: 56px;
+  line-height: 1.05;
+}
+
+#carton span {
+  font-size: 23px;
+  font-weight: 600;
+}
+
+@keyframes carton {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  14%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #carton,
+  .medailles .neuve canvas {
+    animation: none;
+  }
+}
+
 
 .voile {
   background: rgb(20 26 34 / 0.55);
@@ -462,6 +646,52 @@ input[type='range']::-moz-range-thumb {
     margin-bottom: 8px;
   }
 
+  #carton {
+    top: 84px;
+  }
+
+  #carton small,
+  #carton span {
+    font-size: 17px;
+  }
+
+  #carton strong {
+    font-size: 34px;
+  }
+
+  .medailles {
+    margin-bottom: 6px;
+  }
+
+  .medailles li {
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+  }
+
+  .medailles canvas {
+    width: 36px;
+  }
+
+  .commandes {
+    font-size: 15px;
+    gap: 2px 14px;
+    margin-bottom: 8px;
+  }
+
+  .touche {
+    height: 26px;
+  }
+
+  .barre canvas {
+    width: 18px;
+  }
+
+  .galions .compte {
+    margin-bottom: 4px;
+  }
+
   .actions {
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
@@ -548,20 +778,47 @@ input[type='range']::-moz-range-thumb {
 
   .papier {
     bottom: auto;
-    top: 150px;
+    top: 190px;
   }
 
+  #carton {
+    top: 40%;
+  }
+
+  #carton strong {
+    font-size: 44px;
+  }
+
+  .commandes {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  /* Debout, la place est en hauteur : deux rangées de grands boutons, un pouce par côté */
   #tactile {
-    bottom: 60px;
+    bottom: max(26px, env(safe-area-inset-bottom));
   }
 
   #tactile div {
-    gap: 8px;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 10px;
   }
 
   #tactile button {
-    width: 56px;
-    height: 56px;
+    width: min(74px, 20vw);
+    height: min(74px, 20vw);
+  }
+
+  #tactile [data-action='bas'] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  #tactile [data-action='esquiver'] {
+    grid-row: 2;
+    grid-column: 2;
   }
 
   .galions ol {

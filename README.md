@@ -34,7 +34,9 @@ Le dépôt contient deux versions :
 
 Le jeu lit aussi une manette, mais ce réglage n'a pas été essayé sur du matériel réel.
 
-Chaque galion a son danger : canons de la batterie, barils explosifs des cuisines, eau qui monte dans la cale, pont qui penche dans la tempête. À la fin, un bilan donne le temps, le butin et le meilleur score, gardés dans le navigateur.
+Chaque galion a son danger : canons de la batterie, barils explosifs des cuisines, eau qui monte dans la cale, pont qui penche dans la tempête. Le troisième coup d'un enchaînement et le coup chargé envoient l'ennemi voler sur les autres ; vaincus d'affilée, sans être touché, ils rapportent jusqu'à cinq fois leurs points.
+
+Trois médailles par galion récompensent tout le butin, une partie sans défaite et un bon temps. Quand on rejoue un galion, le fantôme du meilleur temps court à côté du capitaine et l'avance ou le retard s'affiche à chaque sauvetage. Les records, les médailles et les fantômes restent dans le navigateur.
 
 La simulation avance par pas fixes de 5 ms, séparés de l'affichage. Elle reprend les règles du jeu Java et note ses écarts en tête de [`web/src/sim/monde.ts`](web/src/sim/monde.ts) ; par exemple, un crabe déjà vaincu ne rapporte plus de points.
 
@@ -47,7 +49,7 @@ npm run build
 npm run e2e     # finit les six galions au clavier dans un vrai navigateur
 ```
 
-Le test `e2e` ouvre le jeu, finit chaque galion avec de vraies touches, contrôle la pause, le bilan et la sauvegarde, et vérifie que la page charge moins de 5 Mo (1,02 Mo mesuré le 23 décembre 2026). `npm run e2e -- --galions 1,2` limite le test à certains galions.
+Le test `e2e` ouvre le jeu, finit chaque galion avec de vraies touches, contrôle la pause, le bilan et la sauvegarde, et vérifie que la page charge moins de 5 Mo (0,84 Mo mesuré le 25 décembre 2026). `npm run e2e -- --galions 1,2` limite le test à certains galions.
 
 ## Version Java
 
@@ -126,7 +128,7 @@ flowchart LR
 
 ## Tests
 
-La version web a 70 tests unitaires et le test `e2e` décrit plus haut. Côté Java, 17 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, l'apparition des ennemis et les effets sonores. Deux d'entre eux lancent le vrai jeu : l'un enchaîne tous les niveaux, l'autre vérifie que chaque événement déclenche son effet, même sans carte son. Ils ont besoin d'un écran, réel ou virtuel :
+La version web a 90 tests unitaires et le test `e2e` décrit plus haut. Côté Java, 17 tests JUnit couvrent les paquets réseau, les collisions, le chargement des niveaux et des images, l'apparition des ennemis et les effets sonores. Deux d'entre eux lancent le vrai jeu : l'un enchaîne tous les niveaux, l'autre vérifie que chaque événement déclenche son effet, même sans carte son. Ils ont besoin d'un écran, réel ou virtuel :
 
 ```bash
 xvfb-run ant -Dtests.headless=false test
@@ -137,7 +139,7 @@ La CI les exécute tous à chaque push. Les captures de la version Java viennent
 ## Crédits et licence
 
 - Personnages, tuiles et décors : [Pixel Frog](https://pixelfrog-assets.itch.io/), packs Treasure Hunters, Pirate Bomb, Kings and Pigs et Pixel Adventure 1, sous CC0. La coque, les voiles, le ciel et la mer de la version web sont dessinés par son code.
-- Police de la version web : Pixelify Sans, sous OFL.
+- Polices de la version web : Pixelify Sans et, pour les chiffres et deux lettres, Jersey 10, toutes deux sous OFL.
 - Musiques : synthétisées par [`tools/sons.py`](tools/sons.py), avec deux effets (coup reçu et sauvetage). Fond du menu : composé par [`tools/fond_menu.py`](tools/fond_menu.py) avec des éléments de Treasure Hunters.
 - Autres effets sonores et panneaux d'interface : dépôt du [tutoriel de jeu de plateforme de Kaarin Gaming](https://github.com/KaarinGaming/PlatformerTutorial), sous Unlicense.
 - Ajouts de l'équipe, absents de ce tutoriel : l'équipage à sauver, les portes d'où sortent les crabes, les deux niveaux à étages, les modes de jeu, le réseau UDP, et le codage des portes et de l'équipage dans les PNG de niveau.

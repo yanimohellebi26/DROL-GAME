@@ -101,7 +101,7 @@ export const NIVEAUX: (() => Niveau)[] = [
   () => construire(82, [
     { trous: [[76, 3]], echelles: [70], caisses: [[14, 1], [47, 1], [62, 1]], hautes: [14, 47, 62], objets: 'piece:8*3 dent<22 crabe:27 potion:36 dent<33 piece:40*4 fanal:44 crabe:52 dent<57 grenouille:66 piece:54*3 porte:30 porte:60' },
     { trous: [[4, 3]], echelles: [20], caisses: [[68, 1], [54, 1], [42, 1], [25, 1]], hautes: [68, 54, 42, 25], objets: 'aide:canon@77 coffre:80 canon>60 crabe:65 canon>47 roi:51 dent>44 piece:56*4 baril:38 canon>31 crabe:36 fanal:28 piece:32*3 dent>15 canon>10 grenouille:8 potion:22 porte:40' },
-    { trous: [[76, 3]], echelles: [6], caisses: [[17, 1], [38, 2], [52, 1], [66, 1]], hautes: [17, 38, 66], objets: 'fanal:9 canon<27 dent<21 baril:24 crabe:32 canon<46 dent<42 roi:49 piece:33*3 porte:35 fanal:55 canon<62 dent<59 baril:58 crabe:70 piece:63*3 potion:53 grenouille:72 piece:68*4 porte:64' },
+    { trous: [[76, 3]], echelles: [6], caisses: [[17, 1], [38, 2], [52, 1], [66, 1]], hautes: [17, 37, 66], objets: 'fanal:9 canon<27 dent<21 baril:24 crabe:32 canon<46 dent<42 roi:49 piece:33*3 porte:35 fanal:55 canon<62 dent<59 baril:58 crabe:70 piece:63*3 potion:53 grenouille:72 piece:68*4 porte:64' },
     { caisses: [[66, 1], [48, 1], [34, 1], [18, 1]], hautes: [66, 48, 18], objets: 'canon>58 dent>54 baril:62 piece:68*4 roi:46 canon>40 crabe:44 fanal:51 dent>30 dent>26 baril:32 piece:36*4 canon>12 grenouille:22 roi:4 coffre:7 piece:20*4 porte:28 potion:38 coffre:80' },
   ], { decor: ['batterie', 'batterie', 'batterie'], ambiance: 2, vague: 18 }),
 
@@ -137,3 +137,6 @@ export const NIVEAUX: (() => Niveau)[] = [
     { caisses: [[14, 1], [36, 1]], hautes: [14, 36], objets: 'coquillage<20 etoile<30 crabe:26 piece:22*5 baril:33 dent<42 coffre:48 coffre:52 coffre:56 potion:60' },
   ], { decor: ['batterie', 'cabines', 'cale'], ambiance: 6, vague: 20 }),
 ]
+
+/** Temps à battre pour la médaille du chrono, en secondes, galion par galion. */
+export const CHRONOS = [55, 100, 90, 90, 75, 95]

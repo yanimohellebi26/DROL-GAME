@@ -35,6 +35,12 @@ export const RAYON_BARIL = 125
 export const RAYON_BOMBE = 95
 export const SOUFFLE_MAX = 400
 export const CHARGE = 110
+/** Une série dure tant qu'un ennemi tombe avant ce délai ; elle multiplie les points, jusqu'à MULTIPLE_MAX. */
+export const DELAI_SERIE = 4 * MAJ_PAR_SECONDE
+export const MULTIPLE_MAX = 5
+/** Un coup au moins aussi fort envoie le vaincu voler sur les autres. */
+export const RECUL_PROJETE = 3
+export const DEGATS_PROJETE = 2
 
 const f = Math.fround
 const GRAVITE = f(0.02)
@@ -129,6 +135,16 @@ export interface Tir extends Boite {
   t: number
 }
 
+/** Un ennemi vaincu d'un grand coup : il vole et renverse ce qu'il touche. */
+export interface Projete extends Boite {
+  id: number
+  espece: Espece
+  vx: number
+  vy: number
+  t: number
+  frappes: number[]
+}
+
 export interface Baril extends Boite {
   id: number
   vx: number
@@ -184,7 +200,7 @@ const RIEN: Commandes = { gauche: false, droite: false, haut: false, bas: false,
 export type TypeEvenement =
   | 'saut' | 'atterrissage' | 'esquive' | 'coup' | 'touche' | 'pare' | 'vaincu' | 'blesse' | 'mort' | 'defaite' | 'finNiveau' | 'chargePrete' | 'rebond'
   | 'apparition' | 'rentre' | 'annonce' | 'tir' | 'impact' | 'explosion' | 'meche' | 'sauvetage' | 'remontee' | 'piece' | 'coffre' | 'potion' | 'fanal'
-  | 'boss' | 'gite' | 'eau' | 'noyade' | 'reprise'
+  | 'retombe' | 'boss' | 'gite' | 'eau' | 'noyade' | 'reprise'
 export interface Evenement {
   type: TypeEvenement
   x: number
@@ -195,6 +211,10 @@ export interface Evenement {
   attaque?: Attaque
   coup?: Coup
   n?: number
+  /** Pour un vaincu : points gagnés, rang dans la série, et s'il part en vol. */
+  points?: number
+  serie?: number
+  vole?: boolean
 }
 
 export type Issue = 'enCours' | 'gagne' | 'perdu'
@@ -220,6 +240,11 @@ export class Monde {
   readonly butinTotal: number
   ennemis: Ennemi[] = []
   tirs: Tir[] = []
+  projetes: Projete[] = []
+  /** Ennemis vaincus d'affilée, mises à jour avant la fin de la série, plus longue série du galion. */
+  serie = 0
+  resteSerie = 0
+  serieMax = 0
   barils: Baril[]
   pieces: Piece[]
   commandes: Commandes = { ...RIEN }
@@ -316,6 +341,7 @@ export class Monde {
     j.enLAir = !auSol(j, this.carte)
     this.issue = 'enCours'
     this.tirs = []
+    this.projetes = []
     this.echelle = null
     this.suite = null
     this.tamponSaut = this.tamponFrappe = this.tamponEsquive = 0
@@ -338,12 +364,14 @@ export class Monde {
     if (this.issue !== 'enCours') return
     this.maj++
     if (this.joueur.vie <= 0) return this.mourir()
+    if (this.resteSerie > 0 && --this.resteSerie === 0) this.serie = 0
     this.majNavire()
     this.majJoueur()
     this.majVague()
     for (const e of this.ennemis) this.majEnnemi(e)
     this.ennemis = this.ennemis.filter((e) => e.passage < PASSAGE_PORTE && !(e.etat === 'mort' && e.t > (e.espece === 'boss' ? 400 : 2)))
     this.majTirs()
+    this.majProjetes()
     this.majBarils()
     this.majButin()
     for (const m of this.equipage) if (!m.sauve) this.majMembre(m)
@@ -690,6 +718,8 @@ export class Monde {
       if (m.sauve || !seTouchent(m, this.joueur)) continue
       m.sauve = true
       this.joueur.score += POINTS_EQUIPAGE
+      // Un sauvetage laisse le temps de reprendre la série
+      if (this.serie) this.resteSerie = DELAI_SERIE
       this.note('sauvetage', m, { id: m.id, genre: m.genre })
     }
   }
@@ -698,6 +728,7 @@ export class Monde {
     const j = this.joueur
     if (j.vie <= 0 || (j.invulnerable > 0 && !eau)) return
     j.vie = Math.max(0, j.vie - degats)
+    this.serie = this.resteSerie = 0
     j.invulnerable = INVULNERABLE
     if (this.echelle && recul) {
       this.echelle = null
@@ -743,8 +774,14 @@ export class Monde {
     const fixe = e.espece === 'canon' || e.espece === 'totem' || e.espece === 'coquillage'
     if (e.pv <= 0) {
       this.passer(e, 'mort')
-      this.joueur.score += FICHES[e.espece].points
-      this.note('vaincu', e, { id: e.id, espece: e.espece, n: Math.sign(recul) || 1 })
+      this.serie++
+      this.serieMax = Math.max(this.serieMax, this.serie)
+      this.resteSerie = DELAI_SERIE
+      const points = FICHES[e.espece].points * Math.min(this.serie, MULTIPLE_MAX)
+      this.joueur.score += points
+      const vole = !fixe && e.espece !== 'boss' && Math.abs(recul) >= RECUL_PROJETE
+      if (vole) this.projetes.push({ id: e.id, espece: e.espece, x: e.x, y: e.y, l: e.l, h: e.h, vx: 3.2 * Math.sign(recul), vy: -1.05, t: 0, frappes: [e.id] })
+      this.note('vaincu', e, { id: e.id, espece: e.espece, n: Math.sign(recul) || 1, points, serie: this.serie, vole })
       return
     }
     this.note('touche', e, { id: e.id, espece: e.espece, n: degats })
@@ -1054,6 +1091,41 @@ export class Monde {
       if (fin || touche) this.note('impact', t)
       return !fin && !touche && t.t < 700
     })
+  }
+
+  private majProjetes(): void {
+    // Un corps qui en abat un autre l'envoie voler à son tour : la liste s'allonge pendant le tour
+    const encore: Projete[] = []
+    const enVol = this.projetes
+    this.projetes = []
+    for (const p of enVol) {
+      p.t++
+      const libre = peutAller(p.x + p.vx, p.y, p.l, p.h, this.carte)
+      if (libre) p.x = f(p.x + p.vx)
+      let pose = false
+      if (peutAller(p.x, p.y + p.vy, p.l, p.h, this.carte)) {
+        p.y = f(p.y + p.vy)
+        p.vy = f(p.vy + GRAVITE)
+      } else if (p.vy > 0) pose = true
+      else p.vy = 0
+      for (const e of this.ennemis) {
+        if (e.etat === 'mort' || p.frappes.includes(e.id) || !seTouchent(p, e)) continue
+        p.frappes.push(e.id)
+        this.toucher(e, DEGATS_PROJETE, Math.sign(p.vx) * RECUL_PROJETE)
+      }
+      for (const b of this.barils) {
+        if (p.frappes.includes(b.id) || !seTouchent(p, b)) continue
+        p.frappes.push(b.id)
+        this.allumer(b, Math.sign(p.vx) * 1.9)
+      }
+      if (libre && !pose) {
+        encore.push(p)
+        continue
+      }
+      if (!libre) this.note('impact', p)
+      this.note('retombe', p, { id: p.id, espece: p.espece, n: libre ? Math.sign(p.vx) : 0 })
+    }
+    this.projetes.push(...encore)
   }
 
   private allumer(b: Baril, vx: number, meche = DUREE_MECHE): void {

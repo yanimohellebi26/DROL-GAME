@@ -2,8 +2,9 @@
 // Les ennemis et les objets sont dans acteurs.ts, l'interface dans hud.ts.
 import { CASE, VIDE, type Boite } from '../sim/collisions'
 import { ANNONCE_PORTE, ANNONCES, CHARGE, COUPS, DUREE_ESQUIVE, MAJ_PAR_SECONDE, SOUFFLE_MAX, type Evenement, type Monde } from '../sim/monde'
+import type { Sillage } from '../sim/defis'
 import type { Ambiance, Niveau } from '../sim/niveaux'
-import { ART, dessinerBaril, dessinerCorps, dessinerEnnemi, dessinerFanal, dessinerTir, DUREE_CORPS, exclamation, type Corps } from './acteurs'
+import { ART, dessinerBaril, dessinerCorps, dessinerEnnemi, dessinerFanal, dessinerProjete, dessinerTir, DUREE_CORPS, exclamation, type Corps } from './acteurs'
 import { poser, T, texte, type Ctx, type Nom } from './atlas'
 import { houle, peindreCiel, peindreFlots, peindreMer, peindrePluie } from './ciel'
 import { Hud, type Vue } from './hud'
@@ -16,6 +17,7 @@ export interface Options {
   calme: boolean // mouvement réduit demandé par le système
   reste: string // « reste » ou « left », à côté du canot
   chef: string
+  fantome: boolean
 }
 
 interface Effet {
@@ -68,6 +70,9 @@ export class Scene {
   /** Inclinaison du navire à l'écran, de -1 à 1. */
   penche = 0
 
+  /** Meilleure partie sur ce galion, courue en transparence. */
+  sillage: Sillage | null = null
+
   private t = 0
   private avant = new Map<number, [number, number]>()
   private effets: Effet[] = []
@@ -103,7 +108,7 @@ export class Scene {
     const m = this.monde
     this.avant.clear()
     this.avant.set(-1, [m.joueur.x, m.joueur.y])
-    for (const l of [m.ennemis, m.equipage, m.tirs, m.barils, m.pieces]) for (const b of l) this.avant.set(b.id, [b.x, b.y])
+    for (const l of [m.ennemis, m.equipage, m.tirs, m.projetes, m.barils, m.pieces]) for (const b of l) this.avant.set(b.id, [b.x, b.y])
   }
 
   private lisse(id: number, b: Boite, a: number): Boite {
@@ -162,15 +167,20 @@ export class Scene {
         break
       case 'vaincu': {
         const s = e.n ?? 1
-        if (e.espece !== 'boss') this.corps.push({ espece: e.espece!, x, y, sol: y, vx: s * 0.11, vy: -0.17, t: 0, miroir: s > 0 })
+        if (e.espece !== 'boss' && !e.vole) this.corps.push({ espece: e.espece!, x, y, sol: y, vx: s * 0.11, vy: -0.17, t: 0, miroir: s > 0 })
         const piege = e.espece === 'canon' || e.espece === 'totem'
         this.semer(x, y - 10, piege ? 22 : 14, piege ? [...BOIS, '#6f74a0'] : ['#e8704a', '#f2b45a', '#eaf2e3', '#c64c3f'], 1.2)
-        const points = { crabe: 10, dent: 15, etoile: 15, coquillage: 15, canon: 10, totem: 10, boss: 100 }[e.espece!]
-        this.bulles.push({ texte: `+${points}`, x, y: y - 26, t: 0, couleur: COULEUR.lanterne })
-        this.arret = e.espece === 'boss' ? 320 : 75
-        this.secouer(e.espece === 'boss' ? 7 : 2)
+        const serie = e.serie ?? 1
+        this.bulles.push({ texte: `+${e.points}`, x, y: y - 26, t: 0, couleur: serie > 1 ? COULEUR.flamme : COULEUR.lanterne })
+        this.arret = e.espece === 'boss' ? 320 : e.vole ? 100 : 75
+        this.secouer(e.espece === 'boss' ? 7 : e.vole ? 4 : 2)
+        if (serie > 1) this.hud.serie()
         break
       }
+      case 'retombe':
+        this.corps.push({ espece: e.espece!, x, y, sol: this.solSous(e.x, e.y), vx: (e.n ?? 0) * 0.07, vy: -0.08, t: 200, miroir: (e.n ?? 0) > 0 })
+        this.effet('pous_sol', x, y, 330)
+        break
       case 'blesse':
         this.coup = 420
         this.recul = 1
@@ -207,6 +217,7 @@ export class Scene {
         this.hud.vols.push({ genre: e.genre!, x, y, siege: this.hud.passagers.length + this.hud.vols.length, t: 0 })
         this.semer(x, y - 12, 12, ['#eaf2e3', '#f2b45a', '#fff0c4'], 1)
         this.bulles.push({ texte: '+15', x, y: y - 30, t: 0, couleur: COULEUR.ecume })
+        this.comparer()
         break
       case 'remontee':
         this.effet('eclat_eau', x, y, 300)
@@ -237,6 +248,27 @@ export class Scene {
         this.effet('pous_sol', x, y, 330)
         break
     }
+  }
+
+  /** Hauteur du plancher sous un point du monde, en pixels d'art. */
+  private solSous(x: number, y: number): number {
+    const c = Math.floor(x / CASE)
+    let s = Math.max(0, Math.floor((y - 2) / CASE))
+    while (s < 16 && this.monde.carte[s]?.[c] === VIDE) s++
+    return Math.max(s * T, y * ART)
+  }
+
+  /** À chaque sauvetage : avance ou retard sur la meilleure partie. */
+  private comparer(): void {
+    const m = this.monde
+    const ecart = this.options.fantome ? this.sillage?.ecart(m.equipage.length - m.aSauver, m.maj) : null
+    if (ecart != null) this.hud.comparer(ecart / MAJ_PAR_SECONDE)
+  }
+
+  /** Capitaine à l'écran, en pixels d'art : c'est là que l'image s'ouvre et se ferme. */
+  get centre(): [number, number] {
+    const [x, y] = pieds(this.monde.joueur)
+    return [x - this.camera.x, y - 14 - this.camera.y]
   }
 
   private secouer(n: number): void {
@@ -395,7 +427,9 @@ export class Scene {
       if (visible(x)) dessinerEnnemi(g, e, x, y, this.t, this.touches.get(e.id) ?? 0, this.options.calme)
     }
     for (const c of this.corps) dessinerCorps(g, c)
+    this.fantome(g, a)
     this.capitaine(g, a)
+    for (const p of this.monde.projetes) dessinerProjete(g, p, ...pieds(this.lisse(p.id, p, a)))
     for (const p of this.monde.tirs) {
       const [x, y] = pieds(this.lisse(p.id, p, a))
       dessinerTir(g, p, x, y, this.t)
@@ -510,6 +544,21 @@ export class Scene {
         g.fillRect(Math.round(x) + 5, Math.round(y) - 39 - h, 2, 3)
       }
     }
+  }
+
+  /** Silhouette claire de la meilleure partie ; elle ne touche à rien. */
+  private fantome(g: Ctx, a: number): void {
+    if (!this.sillage || !this.options.fantome || this.monde.issue !== 'enCours') return
+    const p = this.sillage.a(this.monde.maj + a)
+    if (!p || p.etat === 'mort') return
+    const [nom, i] = ({
+      repos: ['cap_repos', this.t / 110], course: ['cap_course', this.t / 85], saut: ['cap_saut', 1], chute: ['cap_chute', 0],
+      attaque: ['cap_att2', 1], esquive: ['cap_sol', 0], echelle: ['cap_saut', 1],
+    } as const)[p.etat]
+    const [x, y] = [(p.x + 20) * ART, (p.y + 54) * ART]
+    g.globalAlpha = 0.45
+    poser(g, nom, i, x - 32, y - 32, p.sens < 0, '#9fd8d8')
+    g.globalAlpha = 1
   }
 
   private capitaine(g: Ctx, a: number): void {

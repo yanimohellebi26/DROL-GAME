@@ -4,11 +4,14 @@ import '@fontsource/pixelify-sans/600.css'
 import '@fontsource/pixelify-sans/700.css'
 import './style.css'
 import { chargerAtlas, ecrire, poser, toile, type Ctx } from './rendu/atlas'
+import { iris } from './rendu/hud'
+import { barreMedailles, capsules, dessinMedaille } from './rendu/pictos'
 import { ART, Scene } from './rendu/scene'
 import { OUVERTURE, Titre } from './rendu/titre'
 import { CASE } from './sim/collisions'
+import { ameliorer, Greffier, MEDAILLES, medailles, relire, type Record1 } from './sim/defis'
 import { ANNONCE_PORTE, MAJ_PAR_SECONDE, Monde, type Evenement } from './sim/monde'
-import { NIVEAUX, type Aide } from './sim/niveaux'
+import { CHRONOS, NIVEAUX, type Aide } from './sim/niveaux'
 import { Son } from './son'
 import { TEXTES, type Langue, type Manette } from './textes'
 
@@ -24,6 +27,7 @@ const ecran = $('ecran')
 const tactile = $('tactile')
 const boutonPause = $<HTMLButtonElement>('pause')
 const consigne = $('consigne')
+const carton = $('carton')
 const annonce = $('annonce')
 const auDoigt = matchMedia('(pointer: coarse)')
 const calme = matchMedia('(prefers-reduced-motion: reduce)')
@@ -35,8 +39,9 @@ interface Reglages {
   musique: number
   effets: number
   secousses: boolean
+  fantome: boolean
 }
-const reglages: Reglages = { langue: navigator.language.startsWith('fr') ? 'fr' : 'en', musique: 50, effets: 70, secousses: true }
+const reglages: Reglages = { langue: navigator.language.startsWith('fr') ? 'fr' : 'en', musique: 50, effets: 70, secousses: true, fantome: true }
 try {
   Object.assign(reglages, JSON.parse(localStorage.getItem('drol') ?? '{}'))
 } catch {
@@ -45,11 +50,6 @@ try {
 
 // --- Progression, gardée de la même façon ------------------------------------------------------
 
-interface Record1 {
-  temps: number
-  butin: number
-  total: number
-}
 const progres: { atteint: number; records: Record<number, Record1> } = { atteint: 1, records: {} }
 try {
   Object.assign(progres, JSON.parse(localStorage.getItem('drol-progres') ?? '{}'))
@@ -65,9 +65,17 @@ function sauver(): void {
     // Sans stockage, la progression dure le temps de la page
   }
 }
+const cleSillage = (n: number) => `drol-sillage-${n}`
+const lireSillage = (n: number) => {
+  try {
+    return relire(localStorage.getItem(cleSillage(n)))
+  } catch {
+    return null
+  }
+}
 const duree = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-const options = { secousses: true, calme: false, reste: '', chef: '' }
+const options = { secousses: true, calme: false, reste: '', chef: '', fantome: true }
 const son = new Son()
 let T = TEXTES[reglages.langue]
 
@@ -81,6 +89,7 @@ function appliquer(): void {
   options.calme = calme.matches
   options.reste = T.reste
   options.chef = T.chef
+  options.fantome = reglages.fantome
   son.regler(reglages.musique / 100, reglages.effets / 100)
   for (const b of tactile.querySelectorAll('button')) b.setAttribute('aria-label', T[b.dataset.action === 'haut' ? 'sauter' : (b.dataset.action as Exclude<Action, 'haut'>)])
   try {
@@ -101,6 +110,8 @@ let scoreEntree = 0
 let finDepuis = 0
 let porteSonnee = false
 let nouveauRecord = false
+let gagnees: Record<string, boolean> = {}
+let greffier: Greffier | null = null
 let mains: Manette = auDoigt.matches ? 'doigt' : 'clavier'
 /** Consignes déjà lues, une fois pour toutes. */
 const lues = new Set<Aide>()
@@ -112,7 +123,8 @@ function aller(e: Etat): void {
   boutonPause.hidden = e !== 'jeu'
   toileHud.hidden = e === 'titre' || e === 'ouverture'
   tactile.hidden = e !== 'jeu' || !auDoigt.matches
-  if (e !== 'jeu') consigne.hidden = true
+  if (e !== 'jeu') consigne.hidden = carton.hidden = true
+  mesurerBas()
   lacher()
   ecran.className = e === 'pause' || e === 'niveauFini' || e === 'victoire' || e === 'defaite' ? 'voile' : ''
   menu()
@@ -124,6 +136,8 @@ function lancer(n: number, score: number): void {
   const niveau = NIVEAUX[n - 1]!()
   monde = new Monde(niveau, score)
   scene = new Scene(monde, niveau, n, options)
+  scene.sillage = lireSillage(n)
+  greffier = new Greffier(monde)
   finDepuis = 0
   porteSonnee = false
   nouveauRecord = false
@@ -132,6 +146,28 @@ function lancer(n: number, score: number): void {
   void son.jouerPiste(n % 2 ? 'level1' : 'level2')
   annonce.textContent = `${T.navires[n - 1]![0]}. ${T.sauves(monde.aSauver)}`
   aller('jeu')
+  const [nom, idee] = T.navires[n - 1]!
+  carton.replaceChildren(el('small', {}, T.galion(n, NIVEAUX.length)), el('strong', {}, nom), el('span', {}, idee))
+  carton.hidden = false
+  finCarton = performance.now() + 2600
+  ouvrirIris()
+}
+
+// --- D'un galion à l'autre : l'image se ferme sur le capitaine, puis s'ouvre sur le suivant ---------
+
+const DUREE_IRIS = 420
+let finCarton = 0
+let passage: { ferme: boolean; t: number; puis: () => void } | null = null
+function ouvrirIris(): void {
+  passage = calme.matches ? null : { ferme: false, t: 0, puis: () => {} }
+}
+/** Ferme l'image avant `puis`. Sans partie derrière le menu, ou en mouvement réduit, rien à fermer. */
+function quitterVers(puis: () => void): void {
+  if (passage?.ferme) return
+  if (!scene || calme.matches) return puis()
+  ecran.className = ''
+  ecran.replaceChildren()
+  passage = { ferme: true, t: 0, puis }
 }
 
 /** Repart du dernier fanal allumé, avec l'équipage déjà sauvé. */
@@ -140,6 +176,7 @@ function reprendre(): void {
   finDepuis = 0
   void son.jouerPiste(numero % 2 ? 'level1' : 'level2')
   aller('jeu')
+  ouvrirIris()
 }
 
 /** Affiche une consigne quand le capitaine arrive à l'endroit où elle sert. */
@@ -147,6 +184,11 @@ function conseiller(m: Monde): void {
   if (finConsigne && performance.now() > finConsigne) {
     consigne.hidden = true
     finConsigne = 0
+    mesurerBas()
+  }
+  if (finCarton && performance.now() > finCarton) {
+    carton.hidden = true
+    finCarton = 0
   }
   const j = m.joueur
   const c = (j.x + j.l / 2) / CASE
@@ -154,8 +196,9 @@ function conseiller(m: Monde): void {
   for (const a of m.niveau.aides) {
     if (lues.has(a.cle) || Math.floor(a.y / CASE / 4) !== e || Math.abs(a.x / CASE + 0.5 - c) > 2.5) continue
     lues.add(a.cle)
-    consigne.textContent = T.aides[a.cle](T.gestes[mains])
+    consigne.replaceChildren(...capsules(T.aides[a.cle], mains, T.touches, pinceau))
     consigne.hidden = false
+    mesurerBas()
     finConsigne = performance.now() + 5200
     return
   }
@@ -182,7 +225,10 @@ function sonner(e: Evenement): void {
     case 'saut': return void son.jouer('jump', 0.7)
     case 'atterrissage': return son.atterrir(scene!.mouille(e.y * ART))
     case 'coup': return void son.jouer(({ un: 'attack1', deux: 'attack2', trois: 'attack3', air: 'attack2', charge: 'attack3', plongeon: 'attack1' } as const)[e.coup!])
-    case 'touche': case 'vaincu': case 'rebond': return son.choc()
+    case 'vaincu':
+      if (e.serie! > 1) son.serie(e.serie!)
+      return son.choc()
+    case 'touche': case 'rebond': return son.choc()
     case 'pare': return son.parade()
     case 'esquive': return son.esquive()
     case 'annonce': return son.alerte()
@@ -204,7 +250,7 @@ function sonner(e: Evenement): void {
       annonce.textContent = T.sauves(monde!.aSauver)
       return void son.jouer('sauvetage')
     case 'finNiveau': return noter()
-    case 'apparition': return son.pas()
+    case 'apparition': case 'retombe': return son.pas()
   }
 }
 
@@ -215,10 +261,16 @@ function noter(): void {
   const temps = m.maj / MAJ_PAR_SECONDE
   const ancien = progres.records[numero]
   nouveauRecord = !!ancien && temps < ancien.temps
-  progres.records[numero] = {
-    temps: ancien ? Math.min(ancien.temps, temps) : temps,
-    butin: Math.max(ancien?.butin ?? 0, m.butin),
-    total: m.butinTotal,
+  const avant = medailles(ancien, numero)
+  progres.records[numero] = ameliorer(ancien, { temps, butin: m.butin, total: m.butinTotal, debout: m.chutes === 0 })
+  const apres = medailles(progres.records[numero], numero)
+  gagnees = Object.fromEntries(MEDAILLES.map((k) => [k, apres[k] && !avant[k]]))
+  if (!ancien || nouveauRecord || !lireSillage(numero)) {
+    try {
+      localStorage.setItem(cleSillage(numero), JSON.stringify(greffier!.trace))
+    } catch {
+      // Stockage plein ou refusé : le galion se rejoue sans fantôme
+    }
   }
   progres.atteint = Math.max(progres.atteint, Math.min(NIVEAUX.length, numero + 1))
   sauver()
@@ -259,20 +311,24 @@ function menuReglages(retour: () => void): void {
     i.addEventListener('change', () => cle === 'effets' && void son.jouer('sauvetage'))
     return el('label', { class: 'reglage' }, mot, i)
   }
-  const secousses = bouton(reglages.secousses ? T.oui : T.non, () => {
-    reglages.secousses = !reglages.secousses
-    appliquer()
-    secousses.textContent = reglages.secousses ? T.oui : T.non
-    secousses.setAttribute('aria-pressed', String(reglages.secousses))
-  })
-  secousses.setAttribute('aria-pressed', String(reglages.secousses))
-  secousses.setAttribute('aria-label', T.secousses)
+  const bascule = (mot: string, cle: 'secousses' | 'fantome') => {
+    const b = bouton(reglages[cle] ? T.oui : T.non, () => {
+      reglages[cle] = !reglages[cle]
+      appliquer()
+      b.textContent = reglages[cle] ? T.oui : T.non
+      b.setAttribute('aria-pressed', String(reglages[cle]))
+    })
+    b.setAttribute('aria-pressed', String(reglages[cle]))
+    b.setAttribute('aria-label', mot)
+    return el('div', { class: 'reglage' }, el('span', {}, mot), b)
+  }
   montrer(
     el('section', { class: 'panneau' },
       el('h2', {}, T.reglages),
       curseur(T.musique, 'musique'),
       curseur(T.effets, 'effets'),
-      el('div', { class: 'reglage' }, el('span', {}, T.secousses), secousses),
+      bascule(T.secousses, 'secousses'),
+      bascule(T.fantome, 'fantome'),
       el('div', { class: 'actions' }, bouton(T.retour, retour)),
     ),
   )
@@ -290,21 +346,37 @@ function menuCredits(): void {
 }
 
 function menuGalions(): void {
+  const acquis = NIVEAUX.map((_, i) => medailles(progres.records[i + 1], i + 1))
+  const compte = acquis.reduce((n, a) => n + MEDAILLES.filter((k) => a[k]).length, 0)
   montrer(
     el('section', { class: 'panneau galions' },
       el('h2', {}, T.galions),
+      el('p', { class: 'compte' }, T.medailles(compte, NIVEAUX.length * MEDAILLES.length)),
       el('ol', {}, ...NIVEAUX.map((_, i) => {
         const [nom, idee] = T.navires[i]!
         const r = progres.records[i + 1]
         const ouvert = i < progres.atteint
-        const b = bouton('', () => lancer(i + 1, 0))
-        b.append(el('strong', {}, nom), el('span', {}, ouvert ? idee : T.ferme), el('small', {}, r ? T.record(duree(r.temps), `${r.butin}/${r.total}`) : ''))
+        const b = bouton('', () => quitterVers(() => lancer(i + 1, 0)))
+        b.append(el('span', { class: 'entete' }, el('strong', {}, nom), ...(ouvert ? [barreMedailles(acquis[i]!, T.medailles(MEDAILLES.filter((k) => acquis[i]![k]).length, MEDAILLES.length))] : [])), el('span', {}, ouvert ? idee : T.ferme), el('small', {}, r ? T.record(duree(r.temps), `${r.butin}/${r.total}`) : ''))
         b.disabled = !ouvert
         return el('li', {}, b)
       })),
       el('div', { class: 'actions' }, bouton(T.retour, menu)),
     ),
   )
+}
+
+/** Les trois médailles du galion : gagnées, à gagner, ou gagnées à l'instant. */
+function recompenses(): HTMLElement {
+  const a = medailles(progres.records[numero], numero)
+  const noms = { butin: T.medaille.butin, debout: T.medaille.debout, chrono: T.medaille.chrono(duree(CHRONOS[numero - 1]!)) }
+  return el('ul', { class: 'medailles' }, ...MEDAILLES.map((k) => el('li', { class: `${a[k] ? 'acquise' : ''} ${gagnees[k] ? 'neuve' : ''}`.trim() },
+    dessinMedaille(k, a[k]), el('span', {}, noms[k]), el('span', { class: 'invisible' }, a[k] ? T.obtenue : T.aGagner))))
+}
+
+/** Rappel des commandes, avec les touches dessinées. */
+function rappel(): HTMLElement {
+  return el('ul', { class: 'commandes' }, ...T.commandes.map(([t, quoi]) => el('li', {}, el('span', {}, ...capsules(t, mains, T.touches, pinceau)), el('span', {}, quoi))))
 }
 
 /** Bilan d'un galion : temps, équipage, butin, défaites et score. */
@@ -317,10 +389,13 @@ function bilan(): HTMLElement {
     [T.butin, `${m.butin}/${m.butinTotal}`],
     [T.chutes, String(m.chutes)],
     [T.score, String(m.joueur.score)],
+    [T.serie, String(m.serieMax)],
   ]
   const r = progres.records[numero]
   if (r) lignes.push([nouveauRecord ? T.nouveau : T.meilleur, duree(r.temps)])
-  return el('dl', { class: 'bilan' }, ...lignes.map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b))))
+  return el('div', {},
+    recompenses(),
+    el('dl', { class: 'bilan' }, ...lignes.map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))))
 }
 
 function enseigne(): HTMLHeadingElement {
@@ -353,23 +428,23 @@ function menu(): void {
         ),
       )
     case 'pause':
-      return panneau(T.pause, auDoigt.matches ? '' : T.commandes, el('div', { class: 'actions' },
+      return panneau(T.pause, '', ...(mains === 'doigt' ? [] : [rappel()]), el('div', { class: 'actions' },
         bouton(T.reprendre, () => aller('jeu')),
-        bouton(T.recommencer, () => lancer(numero, scoreEntree)),
+        bouton(T.recommencer, () => quitterVers(() => lancer(numero, scoreEntree))),
         bouton(T.reglages, () => menuReglages(menu)),
         bouton(T.quitter, auTitre),
       ))
     case 'niveauFini':
       return panneau(T.fini(T.navires[numero - 1]![0]), '', bilan(), el('div', { class: 'actions' },
-        bouton(T.suivant(T.navires[numero]![0]), () => lancer(numero + 1, monde!.joueur.score)),
-        bouton(T.rejouer, () => lancer(numero, scoreEntree)),
+        bouton(T.suivant(T.navires[numero]![0]), () => quitterVers(() => lancer(numero + 1, monde!.joueur.score))),
+        bouton(T.rejouer, () => quitterVers(() => lancer(numero, scoreEntree))),
         bouton(T.quitter, auTitre),
       ))
     case 'victoire':
       return panneau(T.victoire, T.victoireTexte, bilan(), el('div', { class: 'actions' }, bouton(T.galions, menuGalions), bouton(T.quitter, auTitre)))
     case 'defaite':
       return panneau(T.defaite, T.defaiteTexte(monde!.aSauver), el('div', { class: 'actions' },
-        bouton(T.reessayer, reprendre), bouton(T.recommencer, () => lancer(numero, scoreEntree)), bouton(T.quitter, auTitre)))
+        bouton(T.reessayer, reprendre), bouton(T.recommencer, () => quitterVers(() => lancer(numero, scoreEntree))), bouton(T.quitter, auTitre)))
     default:
       ecran.replaceChildren()
   }
@@ -415,9 +490,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (e.repeat) return
     if (etat === 'jeu') aller('pause')
-    else if (etat === 'pause') aller('jeu')
+    else if (etat === 'pause' && !passage?.ferme) aller('jeu')
     return
   }
+  if (passage?.ferme) return e.preventDefault()
   if (etat === 'jeu') {
     const a = TOUCHES[e.code]
     if (!a) return
@@ -457,6 +533,7 @@ function lireManette(): void {
   }
   const neuf = (n: string) => b.has(n) && !boutonsAvant.has(n)
   if (b.size) son.reveiller()
+  if (passage?.ferme) b.clear()
   if (neuf('start') && (etat === 'jeu' || etat === 'pause')) aller(etat === 'jeu' ? 'pause' : 'jeu')
   else if (etat === 'jeu') {
     for (const a of ['gauche', 'droite', 'haut', 'bas', 'sauter', 'frapper', 'esquiver'] as const) {
@@ -513,7 +590,23 @@ function pinceau(action: Action): HTMLCanvasElement {
     k.fillRect(12, 13, 11, 4)
     k.fillStyle = '#eaf2e3'
     k.fillRect(12, 17, 11, 2)
-  } else poser(k, 'touches', { gauche: 2, droite: 3, haut: 1, sauter: 1, bas: 0 }[action], 0, 0)
+  } else {
+    // La flèche du pack se confond avec sa touche : la même, claire et cernée
+    poser(k, 'touches', 4, 0, 0)
+    k.fillStyle = '#93a0a7'
+    k.fillRect(6, 5, 16, 16)
+    const [sx, sy] = ({ gauche: [-1, 0], droite: [1, 0], haut: [0, -1], sauter: [0, -1], bas: [0, 1] } as const)[action]
+    for (const [teinte, d] of [['#33323d', 1], ['#eaf2e3', 0]] as const) {
+      k.fillStyle = teinte
+      for (let i = -7; i <= 6; i++) {
+        // Hampe derrière, pointe devant
+        const r = (i < 0 ? 2 : 6 - i) + d
+        const [de, long] = [13.5 + i * (sx || sy) - 0.5 - d, 1 + 2 * d]
+        if (sx) k.fillRect(de, 13 - r, long, r * 2 + 1)
+        else k.fillRect(13 - r, de, r * 2 + 1, long)
+      }
+    }
+  }
   return c
 }
 
@@ -570,7 +663,19 @@ function tailler(c: HTMLCanvasElement, k: number, l: number, h: number, d: numbe
   return [x, y]
 }
 
+/** Hauteur que les boutons tactiles ou la consigne prennent en bas, en pixels de page. */
+let basPris = 0
+function mesurerBas(): void {
+  basPris = 0
+  for (const e of [tactile, consigne]) {
+    if (e.hidden) continue
+    const r = e.getBoundingClientRect()
+    if (r.top > innerHeight / 2) basPris = Math.max(basPris, innerHeight - r.top + 4)
+  }
+}
+
 function dimensionner(): void {
+  mesurerBas()
   const d = devicePixelRatio || 1
   const [l, h] = [Math.round(innerWidth * d), Math.round(innerHeight * d)]
   // Titre : le galion entier doit tenir à côté du menu, ou dans la largeur en portrait
@@ -595,7 +700,10 @@ function image(t: number): void {
   if (etat === 'titre' || etat === 'ouverture') {
     titre.animer(dt)
     titre.dessiner(g, L, H, calme.matches, kJeu / kTitre)
-    if (etat === 'ouverture' && titre.ouvert >= OUVERTURE - 420) lancer(1, 0)
+    if (etat === 'ouverture' && titre.ouvert >= OUVERTURE - 420) {
+      lancer(1, 0)
+      passage = null // la caméra est déjà entrée dans la coque
+    }
     return
   }
   const s = scene!
@@ -612,6 +720,7 @@ function image(t: number): void {
       reste -= PAS
       s.memoriser()
       m.avancer()
+      greffier!.suivre(m)
       for (const e of m.evenements.splice(0)) {
         s.recevoir(e)
         sonner(e)
@@ -636,8 +745,22 @@ function image(t: number): void {
   } else s.cadrer(L, H, 0)
   s.dessiner(g, L, H, m.issue === 'enCours' ? Math.min(1, reste / PAS) : 1, {
     g: gHud, L: toileHud.width, H: toileHud.height, f: kJeu / kHud, bord: Math.ceil((66 * (devicePixelRatio || 1)) / kHud),
-    bas: tactile.hidden ? 0 : Math.ceil((92 * (devicePixelRatio || 1)) / kHud),
+    bas: Math.ceil((basPris * (devicePixelRatio || 1)) / kHud),
   })
+  if (passage) {
+    const p = passage
+    p.t += dt
+    const k = Math.min(1, p.t / DUREE_IRIS)
+    const [x, y] = s.centre.map((v) => (v * kJeu) / kHud) as [number, number]
+    const [l, h] = [toileHud.width, toileHud.height]
+    const grand = Math.hypot(Math.max(x, l - x), Math.max(y, h - y))
+    iris(gHud, l, h, x, y, grand * (p.ferme ? (1 - k) ** 2 : k * k))
+    if (k === 1) {
+      passage = null
+      p.puis()
+      return
+    }
+  }
   // Le pont penche pour de bon, l'interface reste droite
   const angle = options.calme ? 0 : Math.round(s.penche * 24) / 16
   const pose = angle ? `rotate(${angle}deg) scale(1.05)` : ''
@@ -650,7 +773,10 @@ async function demarrer(): Promise<void> {
   poserTactile()
   appliquer()
   addEventListener('resize', dimensionner)
-  auDoigt.addEventListener('change', () => (tactile.hidden = etat !== 'jeu' || !auDoigt.matches))
+  auDoigt.addEventListener('change', () => {
+    tactile.hidden = etat !== 'jeu' || !auDoigt.matches
+    mesurerBas()
+  })
   calme.addEventListener('change', appliquer)
   void son.jouerPiste('menu')
   addEventListener('pointerdown', () => son.reveiller(), { once: true })

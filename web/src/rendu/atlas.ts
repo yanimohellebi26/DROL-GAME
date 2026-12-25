@@ -105,6 +105,10 @@ export function texte(g: Ctx, mot: string, x: number, y: number, couleur: string
       ;[...mot].forEach((l, n) => {
         const i = PETITES.indexOf(l)
         if (i >= 0) poser(h, 'petites', i, 1 + n * 6 + dx, 1 + dy, false, teinte)
+        else if (l === '.') {
+          h.fillStyle = teinte
+          h.fillRect(3 + n * 6 + dx, 5 + dy, 2, 2)
+        }
       })
     }
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1]] as const) lettres(dx, dy, '#1d2530')

@@ -96,6 +96,7 @@ async function jouer(n) {
   await photo('bilan')
   const lignes = await page.locator('.bilan dt').allTextContents()
   verifier(['Temps', 'Équipage', 'Butin'].every((l) => lignes.includes(l)), `${nom} : le bilan donne le temps, l'équipage et le butin`)
+  verifier((await page.locator('.medailles li').count()) === 3 && (await page.locator('.medailles .acquise').count()) >= (defaites ? 0 : 1), `${nom} : le bilan montre trois médailles`)
 
   if (n < 6) {
     await page.keyboard.press('Enter')
@@ -108,6 +109,11 @@ async function jouer(n) {
       await page.locator('.galions li button').first().click()
       await page.waitForFunction(() => window.__drol.etat === 'jeu' && window.__drol.numero === 1)
       verifier(true, 'un galion déjà atteint se rejoue depuis le menu')
+      const pas = await page.evaluate(() => {
+        const s = window.__drol.scene.sillage
+        return s && [s.a(0).x, s.trace.s.length]
+      })
+      verifier(pas?.[0] === 200 && pas[1] === m.equipage.length, 'le fantôme du meilleur temps court pendant la nouvelle partie')
     }
   }
   verifier(octets < 5e6, `${nom} : moins de 5 Mo chargés (${(octets / 1e6).toFixed(2)} Mo)`)

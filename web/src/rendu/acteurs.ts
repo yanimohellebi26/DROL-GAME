@@ -1,6 +1,6 @@
 // Ennemis, projectiles, barils et butin. Chaque fonction dessine un objet dans son état courant ;
 // (x, y) est le point où il touche le sol, en pixels d'art.
-import { ANNONCES, DUREE_MECHE, FICHES, RAYON_BARIL, RAYON_BOMBE, type Baril, type Ennemi, type Espece, type Tir } from '../sim/monde'
+import { ANNONCES, DUREE_MECHE, FICHES, RAYON_BARIL, RAYON_BOMBE, type Baril, type Ennemi, type Espece, type Projete, type Tir } from '../sim/monde'
 import { CASE } from '../sim/collisions'
 import { images, poser, T, taille, type Ctx, type Nom } from './atlas'
 import { COULEUR } from './navire'
@@ -227,6 +227,18 @@ export interface Corps {
   miroir: boolean
 }
 export const DUREE_CORPS = 1150
+
+/** Un vaincu qui vole sur les autres, suivi de deux traits de vitesse. */
+export function dessinerProjete(g: Ctx, p: Projete, x: number, y: number): void {
+  const nom = ({ crabe: 'crabe_mort', dent: 'dent_mort', etoile: 'etoile_mort' } as Partial<Record<Espece, Nom>>)[p.espece] ?? 'coq_coup'
+  const [l, h] = taille(nom)
+  const s = Math.sign(p.vx)
+  g.fillStyle = COULEUR.ecume
+  g.globalAlpha = 0.55
+  for (const [dy, long] of [[-20, 16], [-12, 24], [-5, 12]] as const) g.fillRect(Math.round(x) - (s > 0 ? 14 + long : -14), Math.round(y) + dy, long, 1)
+  g.globalAlpha = 1
+  poser(g, nom, 1 + (Math.floor(p.t / 12) % 3), x - l / 2, y - h + 1, s > 0, p.t < 12 ? '#ffffff' : undefined)
+}
 
 export function dessinerCorps(g: Ctx, c: Corps): void {
   if (c.t > 750 && Math.floor(c.t / 70) % 2) return

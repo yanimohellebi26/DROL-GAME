@@ -71,6 +71,7 @@ Aucun fichier d'origine inconnue n'est repris ici. Les images de Pixel Frog ont 
 | `icone.png`, `partage.png` | Atlas et capture du jeu | Équipe du projet |
 | `sons/*.mp3` | Fichiers de `res/audioRes/` cités plus haut | `tools/sons_web.py` |
 | Police Pixelify Sans | The Pixelify Sans Project Authors, licence OFL 1.1 | Paquet `@fontsource/pixelify-sans` |
+| Police Jersey 10 (chiffres, B et C) | The Soft Type Project Authors, licence OFL 1.1 | Paquet `@fontsource/jersey-10` |
 
 La coque, les mâts, les voiles, les membrures, les longues planches, les échelles, les fourneaux, les fanaux, le ciel, la pluie et la mer sont dessinés par le code (`web/src/rendu/`). Les effets sonores propres à la version web sont synthétisés par `web/src/son.ts`.
 

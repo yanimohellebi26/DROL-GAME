@@ -165,6 +165,13 @@ export class Son {
     this.bruit(0.06, 6000, 0.5)
   }
 
+  /** Une note plus haute à chaque ennemi de la série. */
+  serie(n: number): void {
+    const h = 392 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(n - 1, 5)]! / 12)
+    this.note('square', h, h, 0.1, 0.12, 0.05)
+    this.note('triangle', h * 2, h * 2, 0.18, 0.2, 0.1)
+  }
+
   piece(): void {
     this.note('square', 980, 990, 0.06, 0.09)
     this.note('square', 1470, 1480, 0.14, 0.09, 0.06)
