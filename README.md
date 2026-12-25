@@ -49,7 +49,7 @@ npm run build
 npm run e2e     # finit les six galions au clavier dans un vrai navigateur
 ```
 
-Le test `e2e` ouvre le jeu, finit chaque galion avec de vraies touches, contrôle la pause, le bilan et la sauvegarde, et vérifie que la page charge moins de 5 Mo (0,84 Mo mesuré le 25 décembre 2026). `npm run e2e -- --galions 1,2` limite le test à certains galions.
+Le test `e2e` ouvre le jeu, finit chaque galion avec de vraies touches, contrôle la pause, le bilan et la sauvegarde, et vérifie que la page charge moins de 5 Mo (1,04 Mo mesuré le 25 décembre 2026). `npm run e2e -- --galions 1,2` limite le test à certains galions.
 
 ## Version Java
 

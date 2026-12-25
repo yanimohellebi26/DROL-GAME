@@ -51,6 +51,7 @@ async function jouer(n) {
   if (n === 1) {
     verifier((await page.getByRole('heading', { level: 1 }).count()) === 1, 'le titre est affiché')
     verifier((await page.getByRole('button', { name: 'Choisir un galion' }).count()) === 0, 'au premier lancement, un seul galion est ouvert')
+    verifier((await page.getByRole('link', { name: 'Code source' }).getAttribute('href')) === 'https://github.com/yanimohellebi26/DROL-GAME', 'le titre mène au code source')
   }
   await page.keyboard.press('Enter') // le bouton principal a le focus
   await page.waitForFunction(() => window.__drol.etat === 'jeu')

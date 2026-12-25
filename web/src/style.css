@@ -141,8 +141,7 @@ body {
 }
 
 .titre .bouton.principal,
-.titre .bouton.large,
-.titre .bouton:last-child {
+.titre .bouton.large {
   grid-column: 1 / -1;
 }
 
@@ -605,19 +604,13 @@ input[type='range']::-moz-range-thumb {
     margin-bottom: 12px;
   }
 
-  /* Réglages, crédits, langue et choix du galion tiennent en deux lignes */
-  .titre .bouton.large,
-  .titre .bouton.large ~ .bouton:last-child {
-    grid-column: auto;
-  }
-
   .titre nav {
     gap: 6px;
   }
 
   .titre .bouton {
     font-size: 15px;
-    min-height: 46px;
+    min-height: 44px;
   }
 
   .titre .bouton.principal.long {
@@ -832,5 +825,12 @@ input[type='range']::-moz-range-thumb {
 
   .galions strong {
     font-size: 20px;
+  }
+}
+
+/* « Source code » tient sur une ligne dans une demi-largeur */
+@media (max-width: 380px) {
+  .titre .bouton:not(.principal) {
+    font-size: 18px;
   }
 }
